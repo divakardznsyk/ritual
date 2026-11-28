@@ -116,7 +116,7 @@ private fun Onboarding(s: Store) {
                 0 -> { Big("What do you weigh?", 48); Ruler(kg, { kg = it }, 30f..150f, 0.5f, "kg") }
                 1 -> { Big("How tall are you?", 48); Ruler(cm, { cm = it }, 130f..210f, 1f, "cm"); Small("5′6″ is 168 cm, 5′7″ is 170 cm") }
                 2 -> { Big("How old are you?", 48); Ruler(age, { age = it }, 18f..70f, 1f, "yrs") }
-                3 -> Machines(s)
+                3 -> { Big("What's in your gym", 40); Machines(s) }
                 else -> {
                     val t = targets(kg, cm.toInt(), age.toInt())
                     Big("Your ritual", 48); Big("${t.kcal}", 96, Blood)

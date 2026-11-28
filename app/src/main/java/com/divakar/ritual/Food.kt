@@ -1,16 +1,18 @@
 package com.divakar.ritual
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -55,7 +57,7 @@ fun Diary(s: Store, date: LocalDate, move: (Int) -> Unit, open: (String) -> Unit
                 Big(meal, 24); Big("${list.sumOf { it.kcal }}", 24, if (list.isEmpty()) Muted else Bone)
             }
             list.groupBy { it }.forEach { (food, all) ->
-                Item(food.name, "× ${all.size} · ${food.p * all.size} g protein", onClick = { editing = food }, trailing = { Body("${food.kcal * all.size}") })
+                Item(food.name, (if (all.size > 1) "× ${all.size} · " else "") + "${food.p * all.size} g protein", onClick = { editing = food }, trailing = { Body("${food.kcal * all.size}") })
                 HorizontalDivider(color = Surface2)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -103,8 +105,15 @@ fun AddFood(s: Store, date: LocalDate, initial: String, close: () -> Unit) {
     Header("Add food", if (date == s.today.value) "${entries.sumOf { it.kcal }} kcal in $meal" else "$date", close) {
         Pill("Done", primary = true, onClick = close)
     }
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        MEALS.forEach { m -> Pill(m, primary = m == meal) { meal = m } }
+    Row(Modifier.fillMaxWidth().clip(CircleShape).background(Surface1)) {
+        MEALS.forEach { m ->
+            val on = m == meal
+            Box(
+                Modifier.weight(1f).height(48.dp).clip(CircleShape).background(if (on) Blood else Surface1)
+                    .selectable(selected = on, role = Role.Tab) { meal = m },
+                contentAlignment = Alignment.Center,
+            ) { Text(m, color = if (on) Color.White else Muted, fontSize = 13.sp, maxLines = 1) }
+        }
     }
     OutlinedTextField(
         query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, shape = CircleShape,

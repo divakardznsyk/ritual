@@ -228,7 +228,6 @@ private fun Cell(value: String, label: String, enabled: Boolean, onChange: (Stri
 
 @Composable
 fun Machines(s: Store) {
-    Big("What's in your gym", 32)
     Small("Tap what you can use. Your routine updates itself, and you can change this any time")
     EQUIPMENT.chunked(2).forEach { pair ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

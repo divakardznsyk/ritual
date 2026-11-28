@@ -7,6 +7,7 @@ scroll
 shot 04-diary-more
 tap Log food
 shot 05-add-food
+shot 05b-add-food
 tap Done
 tap Workout
 tap Mon
