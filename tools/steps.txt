@@ -1,18 +1,29 @@
 shot 01-today
 scroll
 shot 02-today-more
-tap Food
-shot 03-food
+tap Diary
+shot 03-diary
 scroll
-shot 04-food-more
-tap Gym
+shot 04-diary-more
+tap Log food
+shot 05-add-food
+tap Done
+tap Workout
 tap Mon
-shot 05-gym
+shot 06-workout
+scroll
+shot 07-workout-more
 tap Incline Dumbbell Press
-shot 06-exercise
-scroll
-shot 07-exercise-more
+shot 08-exercise
+tap Log set 1
+shot 09-set-logged
+back
+tap My gym's machines
+shot 10-machines
+back
 tap Progress
-shot 08-progress
+shot 11-progress
 scroll
-shot 09-progress-more
+shot 12-progress-more
+scroll
+shot 13-progress-end

@@ -2,6 +2,23 @@ package com.divakar.ritual
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import java.time.DayOfWeek
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,76 +62,173 @@ fun RestTimer() {
         }
         if (end != 0L) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); restEnd.longValue = 0 }
     }
-    if (end != 0L && left > 0) Pill("Rest ${left}s · tap to skip", Modifier.fillMaxWidth().padding(horizontal = 16.dp), primary = true) { restEnd.longValue = 0 }
+    if (end != 0L && left > 0) Pill("Rest ${left / 60}:${"%02d".format(left % 60)}  ·  Skip", Modifier.fillMaxWidth().padding(16.dp, 8.dp), primary = true) { restEnd.longValue = 0 }
 }
 
 @Composable
-fun Gym(s: Store, openMachines: () -> Unit) {
+fun Workout(s: Store, open: (String) -> Unit) {
     val today = s.today.value
     val exercises = rememberExercises()
-    var dow by remember(today) { mutableStateOf(if (today.dayOfWeek in PLAN) today.dayOfWeek else PLAN.keys.first()) }
-    var open by remember { mutableStateOf<String?>(null) }
+    var dow by rememberSaveable(today.toString()) { mutableStateOf(if (today.dayOfWeek in PLAN) today.dayOfWeek else PLAN.keys.first()) }
     val day = PLAN.getValue(dow)
 
-    Big(day.first, 56, Blood)
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PLAN.keys.forEach { k ->
-            Pill(k.getDisplayName(TextStyle.SHORT, Locale.getDefault()), primary = k == dow) { dow = k; open = null }
+    Header("Workout", "5 days a week") { IconBtn(R.drawable.i_settings_2, "My gym's machines") { open("machines") } }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        DayOfWeek.values().forEach { k ->
+            val on = k == dow
+            val trains = k in PLAN
+            Column(
+                Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(if (on) Blood else Surface1)
+                    .selectable(selected = on, enabled = trains, role = Role.Tab) { dow = k },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                Text(k.getDisplayName(TextStyle.SHORT, Locale.getDefault()), color = if (on) Color.White else if (trains) Bone else Muted, fontSize = 13.sp)
+                Box(Modifier.padding(top = 4.dp).size(4.dp).clip(CircleShape).background(if (k == today.dayOfWeek) Bone else Color.Transparent))
+            }
         }
     }
-    Pill("My gym's machines (${s.equipment.size} ticked)", Modifier.fillMaxWidth(), onClick = openMachines)
-    if (dow != today.dayOfWeek) Small("Sets you log are saved to today")
 
-    day.second.forEach { slot ->
-        val option = slot.pick(s.equipment, s["swap:${slot.key}"])
-        val ex = exercises.getValue(option.id)
-        val planned = plannedSets(slot, s.start, today)
-        val logged = sets(s["sets:$today"]).filter { it.ex == option.id }
-        val last = s.keys("sets:").filter { it < "sets:$today" }.reversed()
-            .map { k -> sets(s[k]).filter { it.ex == option.id } }.firstOrNull { it.isNotEmpty() } ?: emptyList()
-        Panel(onClick = { open = if (open == slot.key) null else slot.key }) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Photo(option.id, Modifier.size(72.dp))
-                Column(Modifier.weight(1f)) {
-                    Body(ex.name)
-                    Small("$planned × ${slot.low}–${slot.high} ${slot.unit}")
-                    Small("${logged.size} of $planned done", if (logged.size >= planned) Blood else Muted)
-                }
-            }
-            option.note?.let { Small(it, Bone) }
-            if (open == slot.key) {
-                Photo(option.id, Modifier.fillMaxWidth().aspectRatio(1.5f))
-                val suggestion = suggestKg(last, planned, slot.high)
-                if (last.isNotEmpty()) Small("Last time: " + last.joinToString { "${it.kg} kg × ${it.reps}" })
-                var kg by remember(option.id) { mutableFloatStateOf(logged.lastOrNull()?.kg ?: suggestion ?: 0f) }
-                var reps by remember(option.id) { mutableFloatStateOf((logged.lastOrNull()?.reps ?: slot.low).toFloat()) }
-                Ruler(kg, { kg = it }, 0f..300f, 0.5f, "kg")
-                Ruler(reps, { reps = it }, 1f..100f, 1f, slot.unit)
-                Pill("Log set", Modifier.fillMaxWidth(), primary = true) {
-                    s.add("sets:$today", SetLog(option.id, kg, reps.toInt()).line())
-                    s.checkSlide()
-                    restEnd.longValue = System.currentTimeMillis() + 90_000
-                }
-                logged.forEachIndexed { i, set -> Small("Set ${i + 1}: ${set.kg} kg × ${set.reps}", Bone) }
-                if (logged.isNotEmpty()) Pill("Undo last set") {
-                    val rows = s.list("sets:$today").toMutableList()
-                    val at = rows.indexOfLast { it.startsWith("${option.id}|") }
-                    if (at >= 0) { rows.removeAt(at); s["sets:$today"] = rows.joinToString("\n"); s.checkSlide() }
-                }
-                val choices = slot.available(s.equipment).distinctBy { it.id }
-                if (choices.size > 1) Pill("Swap exercise") {
-                    val next = choices[(choices.indexOfFirst { it.id == option.id } + 1) % choices.size]
-                    s["swap:${slot.key}"] = next.id
-                }
-                ex.how.forEach { Small(it) }
-            }
+    val logs = sets(s["sets:$today"])
+    val picks = day.second.map { it to it.pick(s.equipment, s["swap:${it.key}"]) }
+    val planned = day.second.sumOf { plannedSets(it, s.start, today) }
+    val done = picks.sumOf { (slot, o) -> minOf(logs.count { it.ex == o.id }, plannedSets(slot, s.start, today)) }
+    Panel {
+        Big(day.first, 32)
+        Small("${picks.size} exercises · $planned sets · about ${planned * 3} min")
+        Meter(done, planned)
+        val next = picks.firstOrNull { (slot, o) -> logs.count { it.ex == o.id } < plannedSets(slot, s.start, today) }
+        if (next != null) Pill(if (done == 0) "Start workout" else "Continue workout", Modifier.fillMaxWidth(), primary = true) { open("ex:$dow:${next.first.key}") }
+        else Small("All sets done", Bone)
+    }
+    if (dow != today.dayOfWeek) Small("Sets you log are saved to today")
+    if (s.equipment.isEmpty()) Panel(onClick = { open("machines") }) {
+        Item("Tick your gym's machines", "Exercises are home versions until you do", trailing = { Glyph(R.drawable.i_chevron_right, Muted) })
+    }
+
+    picks.forEach { (slot, option) ->
+        val n = plannedSets(slot, s.start, today)
+        val count = logs.count { it.ex == option.id }
+        Panel(onClick = { open("ex:$dow:${slot.key}") }) {
+            Item(
+                exercises.getValue(option.id).name, "$n sets · ${slot.low}–${slot.high} ${slot.unit}",
+                leading = { Photo(option.id, Modifier.size(64.dp)) },
+                trailing = {
+                    if (count >= n) Glyph(R.drawable.i_check, Blood, 24.dp, "Done")
+                    else if (count > 0) Small("$count/$n", Bone) else Glyph(R.drawable.i_chevron_right, Muted)
+                },
+            )
         }
     }
 }
+
+@Composable
+fun ExerciseScreen(s: Store, dow: DayOfWeek, key: String, moveTo: (String) -> Unit, close: () -> Unit) {
+    val today = s.today.value
+    val exercises = rememberExercises()
+    val slot = PLAN.getValue(dow).second.first { it.key == key }
+    val option = slot.pick(s.equipment, s["swap:$key"])
+    val ex = exercises.getValue(option.id)
+    val planned = plannedSets(slot, s.start, today)
+    val logged = sets(s["sets:$today"]).filter { it.ex == option.id }
+    val last = s.keys("sets:").filter { it < "sets:$today" }.reversed()
+        .map { k -> sets(s[k]).filter { it.ex == option.id } }.firstOrNull { it.isNotEmpty() } ?: emptyList()
+    val suggestion = suggestKg(last, planned, slot.high)
+    var swapping by remember { mutableStateOf(false) }
+    var how by remember { mutableStateOf(false) }
+    var extra by remember(option.id) { mutableIntStateOf(0) }
+    val choices = slot.available(s.equipment).distinctBy { it.id }
+
+    Header(PLAN.getValue(dow).first, back = close) {
+        if (choices.size > 1) IconBtn(R.drawable.i_repeat, "Swap exercise") { swapping = true }
+    }
+    Photo(option.id, Modifier.fillMaxWidth().aspectRatio(1.6f))
+    Big(ex.name, 32)
+    Small("$planned sets · ${slot.low}–${slot.high} ${slot.unit} · 90 s rest")
+    option.note?.let { Small(it, Bone) }
+    if (suggestion != null && last.isNotEmpty() && suggestion > last.maxOf { it.kg }) Small("You hit every rep last time. Try $suggestion kg", Blood)
+
+    Panel {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Small("Set", modifier = Modifier.width(32.dp)); Small("Last", modifier = Modifier.weight(1f))
+            Small("kg", modifier = Modifier.width(72.dp)); Small(slot.unit, modifier = Modifier.width(72.dp)); Spacer(Modifier.width(48.dp))
+        }
+        val rows = maxOf(planned + extra, logged.size)
+        repeat(rows) { i ->
+            val set = logged.getOrNull(i)
+            val previous = last.getOrNull(i)
+            // Typed values reset when the exercise or the number of logged sets changes
+            var kg by remember(option.id, logged.size, i) { mutableStateOf(trim(set?.kg ?: logged.lastOrNull()?.kg ?: suggestion ?: 0f)) }
+            var reps by remember(option.id, logged.size, i) { mutableStateOf((set?.reps ?: previous?.reps ?: slot.low).toString()) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Big("${i + 1}", 24, modifier = Modifier.width(32.dp))
+                Small(previous?.let { "${trim(it.kg)} × ${it.reps}" } ?: "—", modifier = Modifier.weight(1f))
+                Cell(kg, "Set ${i + 1} kg", set == null) { kg = it }
+                Cell(reps, "Set ${i + 1} ${slot.unit}", set == null) { reps = it }
+                IconBtn(R.drawable.i_check, if (set == null) "Log set ${i + 1}" else "Undo set ${i + 1}", fill = if (set != null) Blood else Surface2) {
+                    val all = s.list("sets:$today").toMutableList()
+                    if (set != null) {
+                        val mine = all.indices.filter { all[it].startsWith("${option.id}|") }
+                        all.removeAt(mine[i])
+                    } else {
+                        val w = kg.replace(',', '.').toFloatOrNull()?.takeIf { it in 0f..500f }
+                        val r = reps.toIntOrNull()?.takeIf { it in 1..1000 }
+                        if (w == null || r == null) return@IconBtn
+                        all.add(SetLog(option.id, w, r).line())
+                        restEnd.longValue = System.currentTimeMillis() + 90_000
+                    }
+                    s["sets:$today"] = all.joinToString("\n")
+                    s.checkSlide()
+                }
+            }
+        }
+        TextButton({ extra = rows - planned + 1 }) { Text("+ Add set", color = Muted) }
+    }
+
+    val keys = PLAN.getValue(dow).second.map { it.key }
+    val nextKey = keys.getOrNull(keys.indexOf(key) + 1)
+    Panel(onClick = { how = !how }) {
+        Item("How to do it", trailing = { Glyph(if (how) R.drawable.i_minus else R.drawable.i_plus, Muted) })
+        if (how) ex.how.forEach { Small(it, Bone) }
+    }
+    if (nextKey != null) {
+        val next = PLAN.getValue(dow).second.first { it.key == nextKey }
+        val o = next.pick(s.equipment, s["swap:$nextKey"])
+        Panel(onClick = { moveTo("ex:$dow:$nextKey") }) {
+            Item(exercises.getValue(o.id).name, "Up next", leading = { Photo(o.id, Modifier.size(56.dp)) }, trailing = { Glyph(R.drawable.i_chevron_right, Muted) })
+        }
+    } else Pill("Finish", Modifier.fillMaxWidth(), primary = true, onClick = close)
+
+    if (swapping) AlertDialog(
+        onDismissRequest = { swapping = false }, containerColor = Surface1, title = { Big("Swap exercise", 28) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                choices.forEach { c ->
+                    Item(exercises.getValue(c.id).name, if (c.id == option.id) "Current" else null,
+                        onClick = { s["swap:$key"] = c.id; swapping = false }, leading = { Photo(c.id, Modifier.size(56.dp)) })
+                }
+            }
+        },
+        confirmButton = { TextButton({ swapping = false }) { Text("Close", color = Bone) } },
+    )
+}
+
+private fun trim(v: Float) = if (v % 1f == 0f) v.toInt().toString() else v.toString()
+
+@Composable
+private fun Cell(value: String, label: String, enabled: Boolean, onChange: (String) -> Unit) = BasicTextField(
+    value, { if (it.length <= 5) onChange(it) }, enabled = enabled, singleLine = true,
+    textStyle = androidx.compose.ui.text.TextStyle(color = if (enabled) Bone else Muted, fontSize = 18.sp, textAlign = TextAlign.Center),
+    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+    cursorBrush = SolidColor(Blood),
+    modifier = Modifier.width(72.dp).semantics { contentDescription = label },
+    decorationBox = { inner ->
+        Box(Modifier.height(48.dp).clip(RoundedCornerShape(12.dp)).background(Surface2), contentAlignment = Alignment.Center) { inner() }
+    },
+)
 
 @Composable
 fun Machines(s: Store) {
-    Big("What's in your gym", 40, Blood)
+    Big("What's in your gym", 32)
     Small("Tap what you can use. Your routine updates itself, and you can change this any time")
     EQUIPMENT.chunked(2).forEach { pair ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

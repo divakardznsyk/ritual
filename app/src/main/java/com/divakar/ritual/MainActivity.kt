@@ -20,7 +20,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
 
 class MainActivity : ComponentActivity() {
     private lateinit var store: Store
@@ -50,39 +52,54 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Page(modifier: Modifier = Modifier, pageKey: Any, content: @Composable ColumnScope.() -> Unit) = key(pageKey) {
     Column(
-        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp), content = content,
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
     )
 }
 
+/** `over` is a full-screen layer above the tabs: "add:<meal>", "ex:<day>:<slot>" or "machines". */
 @Composable
 private fun Home(s: Store) {
     var tab by rememberSaveable { mutableStateOf("Today") }
-    var machines by rememberSaveable { mutableStateOf(false) }
-    BackHandler(machines || tab != "Today") { if (machines) machines = false else tab = "Today" }
+    var over by rememberSaveable { mutableStateOf("") }
+    var daysBack by rememberSaveable { mutableIntStateOf(0) }
+    val date = s.today.value.minusDays(daysBack.toLong())
+    BackHandler(over != "" || tab != "Today") { if (over != "") over = "" else tab = "Today" }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Page(Modifier.weight(1f), if (machines) "machines" else tab) {
-            if (machines) {
-                Machines(s)
-                Pill("Done", Modifier.fillMaxWidth(), primary = true) { machines = false }
-            } else when (tab) {
-                "Today" -> Today(s) { tab = "Gym" }
-                "Food" -> FoodTab(s)
-                "Gym" -> Gym(s) { machines = true }
+        Page(Modifier.weight(1f), over.ifEmpty { tab }) {
+            val open: (String) -> Unit = { over = it }
+            when {
+                over == "machines" -> { Header("My gym", back = { over = "" }); Machines(s) }
+                over.startsWith("add:") -> AddFood(s, date, over.substringAfter(':')) { over = "" }
+                over.startsWith("ex:") -> ExerciseScreen(s, DayOfWeek.valueOf(over.split(':')[1]), over.split(':')[2], open) { over = "" }
+                tab == "Today" -> Today(s, { daysBack = 0; tab = it }, open)
+                tab == "Diary" -> Diary(s, date, { daysBack = (daysBack + it).coerceAtLeast(0) }, open)
+                tab == "Workout" -> Workout(s, open)
                 else -> Progress(s)
             }
         }
         RestTimer()
-        Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("Today", "Food", "Gym", "Progress").forEach { name ->
-                val on = name == tab
-                Box(
-                    Modifier.weight(1f).height(56.dp).clip(CircleShape).background(if (on) Surface2 else Color.Black)
-                        .selectable(selected = on, role = Role.Tab) { tab = name; machines = false },
-                    contentAlignment = Alignment.Center,
-                ) { Text(name, color = if (on) Bone else Muted, fontSize = 14.sp) }
+        if (over == "") Row(Modifier.fillMaxWidth().background(Surface1).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            NavItem("Today", R.drawable.i_house, tab) { tab = it }
+            NavItem("Diary", R.drawable.i_book_open, tab) { tab = it; daysBack = 0 }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                IconBtn(R.drawable.i_plus, "Log food", Modifier.size(64.dp), Blood) { daysBack = 0; over = "add:" + mealAt(LocalTime.now().hour) }
             }
+            NavItem("Workout", R.drawable.i_dumbbell, tab) { tab = it }
+            NavItem("Progress", R.drawable.i_chart_line, tab) { tab = it }
         }
+    }
+}
+
+@Composable
+private fun RowScope.NavItem(name: String, icon: Int, tab: String, select: (String) -> Unit) {
+    val on = name == tab
+    Column(
+        Modifier.weight(1f).height(64.dp).selectable(selected = on, role = Role.Tab) { select(name) },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Glyph(icon, if (on) Blood else Muted)
+        Text(name, color = if (on) Bone else Muted, fontSize = 12.sp)
     }
 }
 

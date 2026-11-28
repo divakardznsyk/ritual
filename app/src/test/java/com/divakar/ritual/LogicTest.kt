@@ -21,6 +21,10 @@ fun selfCheck(assets: File) {
     assertEquals(10f, suggestKg(last.take(2), 3, 10))
     assertEquals(null, suggestKg(emptyList(), 3, 10))
     assertEquals(FOODS, foods(FOODS.joinToString("\n") { it.line() }))
+    val lunch = FOODS[0].copy(meal = "Lunch")
+    assertEquals(listOf(lunch), foods(lunch.line()))
+    assertEquals(FOODS.size, FOODS.distinctBy { it.name }.size)
+    assertEquals("Lunch", mealAt(13))
     assertEquals(false, slideEarned(listOf("a"), emptyList(), 3000, 3000, 0, 0))
     assertEquals(true, slideEarned(listOf("a"), listOf("a"), 3000, 3000, 7, 10))
 }

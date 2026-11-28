@@ -1,6 +1,8 @@
 package com.divakar.ritual
 
 import android.graphics.BitmapFactory
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
@@ -12,6 +14,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -61,7 +68,7 @@ fun Body(text: String, modifier: Modifier = Modifier) =
 fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) = Column(
     modifier.fillMaxWidth().clip(CardShape).background(Surface1)
         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp), content = content,
+    verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
 )
 
 @Composable
@@ -76,13 +83,72 @@ fun Pill(label: String, modifier: Modifier = Modifier, primary: Boolean = false,
 }
 
 @Composable
-fun Bar(label: String, value: Int, goal: Int, unit: String) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Small(label); Small("$value / $goal $unit", Bone)
+fun Meter(value: Int, goal: Int, modifier: Modifier = Modifier, color: Color = Blood) =
+    Box(modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Surface2)) {
+        Box(Modifier.fillMaxWidth((value / goal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(color))
     }
-    Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Surface2)) {
-        Box(Modifier.fillMaxWidth((value / goal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)).fillMaxHeight().background(Blood))
+
+/** The one bright element: progress around a number. */
+@Composable
+fun Ring(value: Int, goal: Int, size: Dp, content: @Composable ColumnScope.() -> Unit) {
+    val sweep by animateFloatAsState((value / goal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) * 360f, tween(300), label = "ring")
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = 12.dp.toPx()
+            val box = Size(this.size.width - w, this.size.height - w)
+            val at = Offset(w / 2, w / 2)
+            drawArc(Surface2, 0f, 360f, false, at, box, style = Stroke(w))
+            if (sweep > 0f) drawArc(Blood, -90f, sweep, false, at, box, style = Stroke(w, cap = StrokeCap.Round))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, content = content)
     }
+}
+
+@Composable
+fun Glyph(id: Int, color: Color = Bone, size: Dp = 24.dp, label: String? = null) =
+    Icon(painterResource(id), label, Modifier.size(size), tint = color)
+
+@Composable
+fun IconBtn(id: Int, label: String, modifier: Modifier = Modifier, fill: Color = Surface2, onClick: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    Box(
+        modifier.size(48.dp).clip(CircleShape)
+            .clickable(role = Role.Button) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
+            .padding(4.dp).clip(CircleShape).background(fill),
+        contentAlignment = Alignment.Center,
+    ) { Glyph(id, Color.White, 20.dp, label) }
+}
+
+/** Screen title with an optional back arrow and trailing control. */
+@Composable
+fun Header(title: String, subtitle: String? = null, back: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}) =
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (back != null) IconBtn(R.drawable.i_chevron_left, "Back", onClick = back)
+        Column(Modifier.weight(1f)) {
+            if (subtitle != null) Small(subtitle)
+            Big(title, 36)
+        }
+        trailing()
+    }
+
+@Composable
+fun Section(title: String, trailing: String = "") =
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+        Big(title, 24); Small(trailing)
+    }
+
+/** One line in a list: leading content, title, detail, trailing content. */
+@Composable
+fun Item(
+    title: String, detail: String? = null, onClick: (() -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null,
+) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    leading?.invoke()
+    Column(Modifier.weight(1f)) { Body(title); if (detail != null) Small(detail) }
+    trailing?.invoke()
 }
 
 /** Big number over a draggable tick ruler, with − and + for precise or accessible input. */
@@ -153,7 +219,7 @@ fun Ask(title: String, fields: List<Pair<String, String>>, numeric: Set<Int> = e
 
 /** The signature: a glass slide, with a drop once the day is complete. */
 @Composable
-fun Slide(filled: Boolean, today: Boolean, modifier: Modifier = Modifier) = Canvas(modifier.aspectRatio(0.5f)) {
+fun Slide(filled: Boolean, today: Boolean, modifier: Modifier = Modifier) = Canvas(modifier.aspectRatio(0.72f)) {
     val r = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx())
     drawRoundRect(Surface1, cornerRadius = r)
     drawRoundRect(if (today) Bone else Surface2, cornerRadius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))

@@ -13,6 +13,8 @@ def seed():
     for i, kg in enumerate([49.2, 49.4, 49.3, 49.7, 49.9, 50.0]):
         d[f"bw:{day((5 - i) * 4)}"] = str(kg)
     for n in (1, 2, 4, 5, 8, 9, 11, 12): d[f"slide:{day(n)}"] = "1"
+    for n, extra in ((1, 3), (2, 1), (3, 4), (4, 2), (5, 3), (6, 1)):
+        d[f"food:{day(n)}"] = "\n".join(["Rice, 1 katori|195|4|43|0|Lunch"] * (6 + extra))
     for n in (7, 3):
         d[f"sets:{day(n)}"] = "\n".join(f"Incline_Dumbbell_Press|{10 if n == 7 else 12.5}|10" for _ in range(3))
     esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "&#10;")

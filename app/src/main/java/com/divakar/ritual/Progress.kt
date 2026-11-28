@@ -3,6 +3,10 @@ package com.divakar.ritual
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,18 +39,14 @@ fun Progress(s: Store) {
         }
     }
 
-    // Four full weeks ending with this one, Monday first
-    val first = d.minusDays(d.dayOfWeek.value - 1L + 21)
-    val days = List(28) { first.plusDays(it.toLong()) }
-    Big("Slide box", 56, Blood)
-    Small("${days.count { s["slide:$it"] != null }} slides in the last 4 weeks")
-    days.chunked(7).forEach { week ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            week.forEach { day ->
-                val filled = s["slide:$day"] != null
-                Slide(filled, day == d, Modifier.weight(1f).semantics { contentDescription = "$day ${if (filled) "complete" else "empty"}" })
-            }
-        }
+    Header("Progress")
+    val week = List(7) { d.minusDays(6L - it) }
+    val kcals = week.map { day -> foods(s["food:$day"]).sumOf { it.kcal } }
+    val logged = kcals.filter { it > 0 }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Stat("Workouts", "${week.count { s.list("sets:$it").isNotEmpty() }}", "last 7 days")
+        Stat("Average", if (logged.isEmpty()) "—" else "${logged.average().toInt()}", "kcal a day")
+        Stat("Slides", "${(0L..27L).count { s["slide:${d.minusDays(it)}"] != null }}", "last 28 days")
     }
 
     listOf(Triple("bw", "Body weight", "kg"), Triple("waist", "Waist", "cm")).forEach { (key, title, unit) ->
@@ -55,44 +55,71 @@ fun Progress(s: Store) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Small(title)
-                    Big(history.lastOrNull()?.let { "${it.second} $unit" } ?: "No entry", 40)
+                    Big(history.lastOrNull()?.let { "${it.second} $unit" } ?: "No entry", 36)
                 }
-                Pill("Add") { dialog = key }
+                IconBtn(R.drawable.i_plus, "Add $title", fill = Blood) { dialog = key }
             }
             if (history.size > 1) {
-                Line(history.takeLast(30).map { it.second })
+                val shown = history.takeLast(30)
                 val format = DateTimeFormatter.ofPattern("d MMM")
-                val change = history.last().second - history.first().second
-                Small("${"%+.1f".format(change)} $unit since ${history.first().first.format(format)}")
+                Line(shown.map { it.second })
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Small(shown.first().first.format(format))
+                    Small("%+.1f $unit".format(shown.last().second - shown.first().second), Bone)
+                    Small(shown.last().first.format(format))
+                }
             }
         }
         if (dialog == key) Ask(title, listOf(unit to (history.lastOrNull()?.second?.toString() ?: "")), setOf(0), { dialog = "" }) {
-            val n = it[0].toFloatOrNull()
+            val n = it[0].replace(',', '.').toFloatOrNull()
             if (n != null && n in 20f..250f) { s["$key:$d"] = n.toString(); true } else false
         }
     }
 
-    val best = s.keys("sets:").flatMap { sets(s[it]) }.filter { it.kg > 0 }.groupBy { it.ex }.mapValues { e -> e.value.maxOf { it.kg } }
     Panel {
-        Big("Best lifts", 28)
-        if (best.isEmpty()) Small("Log a weighted set in Gym to see it here")
-        best.forEach { (id, kg) ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Body(exercises[id]?.name ?: id, Modifier.weight(1f)); Body("$kg kg")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Small("Calories, last 7 days"); Small("Goal ${s.targets.kcal}") }
+        val top = maxOf(s.targets.kcal, kcals.max()).toFloat()
+        Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            week.forEachIndexed { i, day ->
+                Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Surface2).semantics { contentDescription = "$day ${kcals[i]} kcal" }, contentAlignment = Alignment.BottomCenter) {
+                        Box(Modifier.fillMaxWidth().fillMaxHeight(kcals[i] / top).background(if (day == d) Blood else Muted))
+                    }
+                    Small(day.dayOfWeek.name.take(1))
+                }
             }
         }
     }
 
+    // Four full weeks ending with this one, Monday first
+    val first = d.minusDays(d.dayOfWeek.value - 1L + 21)
+    Section("Slide box")
     Panel {
-        Big("Targets", 28)
-        Small("${s.targets.kcal} kcal · ${s.targets.protein} g protein · ${s.targets.carbs} g carbs · ${s.targets.fat} g fat\n${s.waterGoal} ml water · ${s.stepGoal} steps")
-        Small("Aim to gain 0.15–0.25 kg a week. If weight is flat for 2–3 weeks, add 150–200 kcal")
-        Pill("Edit targets", Modifier.fillMaxWidth()) { dialog = "targets" }
+        List(28) { first.plusDays(it.toLong()) }.chunked(7).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { day ->
+                    val filled = s["slide:$day"] != null
+                    Slide(filled, day == d, Modifier.weight(1f).semantics { contentDescription = "$day ${if (filled) "complete" else "empty"}" })
+                }
+            }
+        }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Pill("Save backup", Modifier.weight(1f)) { save.launch("ritual-$d.json") }
-        Pill("Restore backup", Modifier.weight(1f)) { dialog = "restore" }
+
+    val best = s.keys("sets:").flatMap { sets(s[it]) }.filter { it.kg > 0 }.groupBy { it.ex }.mapValues { e -> e.value.maxOf { it.kg } }
+    Section("Best lifts")
+    Panel {
+        if (best.isEmpty()) Small("Log a weighted set in Workout to see it here")
+        best.forEach { (id, kg) -> Item(exercises[id]?.name ?: id, leading = { Photo(id, Modifier.size(48.dp)) }, trailing = { Big("$kg kg", 24) }) }
     }
+
+    Section("Settings")
+    Panel {
+        val chevron: @Composable () -> Unit = { Glyph(R.drawable.i_chevron_right, Muted) }
+        Item("Daily targets", "${s.targets.kcal} kcal · ${s.targets.protein} g protein · ${s.waterGoal} ml · ${s.stepGoal} steps", { dialog = "targets" }, trailing = chevron)
+        Item("Save backup", "Export your data to a file", { save.launch("ritual-$d.json") }, trailing = chevron)
+        Item("Restore backup", "Replace all data from a file", { dialog = "restore" }, trailing = chevron)
+    }
+    Small("Aim to gain 0.15–0.25 kg a week. If weight is flat for 2–3 weeks, add 150–200 kcal")
     if (message.isNotEmpty()) Small(message, Bone)
     if (dialog == "restore") Ask("Replace all data?", emptyList(), onClose = { dialog = "" }) { load.launch(arrayOf("*/*")); true }
 
@@ -109,10 +136,16 @@ fun Progress(s: Store) {
 }
 
 @Composable
-private fun Line(values: List<Float>) = Canvas(Modifier.fillMaxWidth().height(80.dp).padding(vertical = 4.dp)) {
+private fun RowScope.Stat(label: String, value: String, detail: String) = Panel(Modifier.weight(1f)) {
+    Column { Small(label); Big(value, 32); Small(detail) }
+}
+
+@Composable
+private fun Line(values: List<Float>) = Canvas(Modifier.fillMaxWidth().height(120.dp).padding(vertical = 8.dp)) {
     val min = values.min()
     val span = (values.max() - min).coerceAtLeast(1f)
     val points = values.mapIndexed { i, v -> Offset(i * size.width / (values.size - 1), size.height * (1 - (v - min) / span)) }
-    points.zipWithNext { a, b -> drawLine(Blood, a, b, 2.dp.toPx()) }
-    drawCircle(Blood, 4.dp.toPx(), points.last())
+    for (i in 0..2) drawLine(Surface2, Offset(0f, size.height * i / 2), Offset(size.width, size.height * i / 2), 1.dp.toPx())
+    points.zipWithNext { a, b -> drawLine(Blood, a, b, 3.dp.toPx(), StrokeCap.Round) }
+    drawCircle(Blood, 5.dp.toPx(), points.last())
 }
