@@ -1,0 +1,18 @@
+shot 01-today
+scroll
+shot 02-today-more
+tap Food
+shot 03-food
+scroll
+shot 04-food-more
+tap Gym
+tap Mon
+shot 05-gym
+tap Incline Dumbbell Press
+shot 06-exercise
+scroll
+shot 07-exercise-more
+tap Progress
+shot 08-progress
+scroll
+shot 09-progress-more
