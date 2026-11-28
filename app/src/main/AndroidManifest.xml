@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- No INTERNET permission: nothing leaves the phone. -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <application android:label="Ritual" android:icon="@mipmap/ic_launcher" android:theme="@style/Ritual" android:allowBackup="true">
+        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- Health Connect denies the permission unless the app can show why it asks. -->
+        <activity android:name=".PrivacyActivity" android:exported="false" />
+        <activity-alias android:name=".ViewPermissionUsage" android:exported="true" android:targetActivity=".PrivacyActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+    </application>
+</manifest>

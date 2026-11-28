@@ -1,0 +1,26 @@
+package com.divakar.ritual
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.io.File
+
+class LogicTest {
+    @Test fun logic() = selfCheck(File("src/main/assets/ex"))
+}
+
+fun selfCheck(assets: File) {
+    assertEquals(Targets(2550, 90, 70, 390), targets(50f, 168, 20))
+    val all = PLAN.values.flatMap { it.second }
+    // every slot works with an empty gym, and every exercise has a photo
+    all.forEach { it.pick(emptySet(), null) }
+    (all.flatMap { s -> s.options.map { it.id } } + EQUIPMENT.map { it.third }).forEach {
+        check(File(assets, "$it.jpg").exists()) { it }
+    }
+    val last = List(3) { SetLog("x", 10f, 10) }
+    assertEquals(12.5f, suggestKg(last, 3, 10))
+    assertEquals(10f, suggestKg(last.take(2), 3, 10))
+    assertEquals(null, suggestKg(emptyList(), 3, 10))
+    assertEquals(FOODS, foods(FOODS.joinToString("\n") { it.line() }))
+    assertEquals(false, slideEarned(listOf("a"), emptyList(), 3000, 3000, 0, 0))
+    assertEquals(true, slideEarned(listOf("a"), listOf("a"), 3000, 3000, 7, 10))
+}
