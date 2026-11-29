@@ -21,7 +21,15 @@ android {
             storePassword = "android"; keyAlias = "ritual"; keyPassword = "android"
         }
     }
-    buildTypes { release { signingConfig = signingConfigs.getByName("personal") } }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("personal")
+            // R8 matters for Compose: without it the app scrolls and opens noticeably slower
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }

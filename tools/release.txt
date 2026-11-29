@@ -1,0 +1,18 @@
+tap Next
+tap Next
+tap Next
+tap Next
+tap Start
+shot r1-today
+tap Workout
+shot r2-workout
+tap Log food
+tap Scan barcode
+shot r3-barcode
+back
+tap Photo estimate
+shot r4-key
+tap Cancel
+tap Done
+tap Progress
+shot r5-progress

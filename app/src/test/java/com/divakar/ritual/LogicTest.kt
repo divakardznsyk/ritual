@@ -10,7 +10,12 @@ class LogicTest {
 
 fun selfCheck(assets: File) {
     assertEquals(Targets(2550, 90, 70, 390), targets(50f, 168, 20))
-    val all = PLAN.values.flatMap { it.second }
+    val all = SESSIONS.flatMap { it.second }
+    assertEquals((1..5).map { java.time.DayOfWeek.of(it) }, week(null).keys.toList())
+    assertEquals(week(null), week("1,1,9"))
+    assertEquals("Upper and core", week("1,2,3,4,7")[java.time.DayOfWeek.SUNDAY]?.first)
+    assertEquals(true, tryNextModel(504))
+    assertEquals(false, tryNextModel(403))
     // every slot works with an empty gym, and every exercise has a photo
     all.forEach { it.pick(emptySet(), null) }
     (all.flatMap { s -> s.options.map { it.id } } + EQUIPMENT.map { it.third }).forEach {

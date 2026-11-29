@@ -76,9 +76,9 @@ private const val PROMPT = "List each food visible on this plate, likely from an
     "Reply [] if there is no food."
 
 private fun estimate(context: Context, file: File, key: String): List<Food> {
-    // ImageDecoder applies the camera's rotation; 1024 px is plenty to recognise a plate
+    // ImageDecoder applies the camera's rotation; 768 px is plenty to recognise a plate
     val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { d, info, _ ->
-        val scale = 1024f / maxOf(info.size.width, info.size.height)
+        val scale = 768f / maxOf(info.size.width, info.size.height)
         if (scale < 1) d.setTargetSize((info.size.width * scale).toInt(), (info.size.height * scale).toInt())
         d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
     }
@@ -89,15 +89,25 @@ private fun estimate(context: Context, file: File, key: String): List<Food> {
     val body = JSONObject()
         .put("contents", JSONArray().put(JSONObject().put("parts", parts)))
         .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
-    val (status, text) = request(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
-        mapOf("Content-Type" to "application/json", "x-goog-api-key" to key), body.toString(),
-    )
+    var status = 0
+    var text = ""
+    for (model in listOf("gemini-3.5-flash-lite", "gemini-flash-latest")) {
+        val result = runCatching {
+            request(
+                "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent",
+                mapOf("Content-Type" to "application/json", "x-goog-api-key" to key), body.toString(),
+            )
+        }
+        status = result.getOrNull()?.first ?: 0
+        text = result.getOrNull()?.second ?: ""
+        if (!tryNextModel(status)) break
+    }
     when (status) {
         200 -> {}
+        0 -> throw ScanError("No reply from Google. Check your internet and try again")
         400, 401, 403 -> throw ScanError("Google rejected the request. Check the key in Progress, then Photo scan key")
         429 -> throw ScanError("Free limit reached. Try again later")
-        else -> throw ScanError("Google's service failed ($status). Try again")
+        else -> throw ScanError("Google is busy right now (error $status). Try again in a minute")
     }
     val reply = JSONObject(text).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
     val array = JSONArray((0 until reply.length()).joinToString("") { reply.getJSONObject(it).optString("text") }.trim())

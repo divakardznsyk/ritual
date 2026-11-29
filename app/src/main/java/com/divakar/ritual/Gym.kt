@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.selection.toggleable
 import java.time.DayOfWeek
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -69,14 +70,16 @@ fun RestTimer() {
 fun Workout(s: Store, open: (String) -> Unit) {
     val today = s.today.value
     val exercises = rememberExercises()
-    var dow by rememberSaveable(today.toString()) { mutableStateOf(if (today.dayOfWeek in PLAN) today.dayOfWeek else PLAN.keys.first()) }
-    val day = PLAN.getValue(dow)
+    var dow by rememberSaveable(today.toString()) { mutableStateOf(if (today.dayOfWeek in s.plan) today.dayOfWeek else s.plan.keys.first()) }
+    val shown = if (dow in s.plan) dow else s.plan.keys.first()
+    val day = s.plan.getValue(shown)
+    var picking by remember { mutableStateOf(false) }
 
     Header("Workout", "5 days a week") { IconBtn(R.drawable.i_settings_2, "My gym's machines") { open("machines") } }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         DayOfWeek.values().forEach { k ->
-            val on = k == dow
-            val trains = k in PLAN
+            val on = k == shown
+            val trains = k in s.plan
             Column(
                 Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(if (on) Blood else Surface1)
                     .selectable(selected = on, enabled = trains, role = Role.Tab) { dow = k },
@@ -88,6 +91,9 @@ fun Workout(s: Store, open: (String) -> Unit) {
         }
     }
 
+    TextButton({ picking = true }) { Text("Change gym days", color = Muted) }
+    if (picking) GymDays(s) { picking = false }
+
     val logs = sets(s["sets:$today"])
     val picks = day.second.map { it to it.pick(s.equipment, s["swap:${it.key}"]) }
     val planned = day.second.sumOf { plannedSets(it, s.start, today) }
@@ -97,10 +103,10 @@ fun Workout(s: Store, open: (String) -> Unit) {
         Small("${picks.size} exercises · $planned sets · about ${planned * 3} min")
         Meter(done, planned)
         val next = picks.firstOrNull { (slot, o) -> logs.count { it.ex == o.id } < plannedSets(slot, s.start, today) }
-        if (next != null) Pill(if (done == 0) "Start workout" else "Continue workout", Modifier.fillMaxWidth(), primary = true) { open("ex:$dow:${next.first.key}") }
+        if (next != null) Pill(if (done == 0) "Start workout" else "Continue workout", Modifier.fillMaxWidth(), primary = true) { open("ex:$shown:${next.first.key}") }
         else Small("All sets done", Bone)
     }
-    if (dow != today.dayOfWeek) Small("Sets you log are saved to today")
+    if (shown != today.dayOfWeek) Small("Sets you log are saved to today")
     if (s.equipment.isEmpty()) Panel(onClick = { open("machines") }) {
         Item("Tick your gym's machines", "Exercises are home versions until you do", trailing = { Glyph(R.drawable.i_chevron_right, Muted) })
     }
@@ -108,7 +114,7 @@ fun Workout(s: Store, open: (String) -> Unit) {
     picks.forEach { (slot, option) ->
         val n = plannedSets(slot, s.start, today)
         val count = logs.count { it.ex == option.id }
-        Panel(onClick = { open("ex:$dow:${slot.key}") }) {
+        Panel(onClick = { open("ex:$shown:${slot.key}") }) {
             Item(
                 exercises.getValue(option.id).name, "$n sets · ${slot.low}–${slot.high} ${slot.unit}",
                 leading = { Photo(option.id, Modifier.size(64.dp)) },
@@ -122,10 +128,36 @@ fun Workout(s: Store, open: (String) -> Unit) {
 }
 
 @Composable
+private fun GymDays(s: Store, close: () -> Unit) {
+    var days by remember { mutableStateOf(s.plan.keys.toSet()) }
+    AlertDialog(
+        onDismissRequest = close, containerColor = Surface1, title = { Big("Gym days", 22) },
+        text = {
+            Column {
+                Small("Pick 5. Workouts follow in order: ${SESSIONS.joinToString { it.first }}", Bone)
+                DayOfWeek.values().forEach { k ->
+                    val on = k in days
+                    Row(
+                        Modifier.fillMaxWidth().height(44.dp).toggleable(on, role = Role.Checkbox) { days = if (on) days - k else days + k },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+                    ) { Body(k.getDisplayName(TextStyle.FULL, Locale.getDefault())); if (on) Glyph(R.drawable.i_check, Blood, 20.dp) }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton({ s["gymDays"] = days.map { it.value }.sorted().joinToString(","); s.checkSlide(); close() }, enabled = days.size == 5) {
+                Text(if (days.size == 5) "Save" else "${days.size} of 5", color = Bone)
+            }
+        },
+        dismissButton = { TextButton(close) { Text("Cancel", color = Muted) } },
+    )
+}
+
+@Composable
 fun ExerciseScreen(s: Store, dow: DayOfWeek, key: String, moveTo: (String) -> Unit, close: () -> Unit) {
     val today = s.today.value
     val exercises = rememberExercises()
-    val slot = PLAN.getValue(dow).second.first { it.key == key }
+    val slot = s.plan.getValue(dow).second.first { it.key == key }
     val option = slot.pick(s.equipment, s["swap:$key"])
     val ex = exercises.getValue(option.id)
     val planned = plannedSets(slot, s.start, today)
@@ -138,7 +170,7 @@ fun ExerciseScreen(s: Store, dow: DayOfWeek, key: String, moveTo: (String) -> Un
     var extra by remember(option.id) { mutableIntStateOf(0) }
     val choices = slot.available(s.equipment).distinctBy { it.id }
 
-    Header(PLAN.getValue(dow).first, back = close) {
+    Header(s.plan.getValue(dow).first, back = close) {
         if (choices.size > 1) IconBtn(R.drawable.i_repeat, "Swap exercise") { swapping = true }
     }
     Photo(option.id, Modifier.fillMaxWidth().aspectRatio(1.6f))
@@ -184,14 +216,14 @@ fun ExerciseScreen(s: Store, dow: DayOfWeek, key: String, moveTo: (String) -> Un
         TextButton({ extra = rows - planned + 1 }) { Text("+ Add set", color = Muted) }
     }
 
-    val keys = PLAN.getValue(dow).second.map { it.key }
+    val keys = s.plan.getValue(dow).second.map { it.key }
     val nextKey = keys.getOrNull(keys.indexOf(key) + 1)
     Panel(onClick = { how = !how }) {
         Item("How to do it", trailing = { Glyph(if (how) R.drawable.i_minus else R.drawable.i_plus, Muted) })
         if (how) ex.how.forEach { Small(it, Bone) }
     }
     if (nextKey != null) {
-        val next = PLAN.getValue(dow).second.first { it.key == nextKey }
+        val next = s.plan.getValue(dow).second.first { it.key == nextKey }
         val o = next.pick(s.equipment, s["swap:$nextKey"])
         Panel(onClick = { moveTo("ex:$dow:$nextKey") }) {
             Item(exercises.getValue(o.id).name, "Up next", leading = { Photo(o.id, Modifier.size(56.dp)) }, trailing = { Glyph(R.drawable.i_chevron_right, Muted) })

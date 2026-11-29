@@ -40,13 +40,16 @@ def scroll():
     adb("shell", "input", "swipe", "500", "1800", "500", "600", "500"); time.sleep(2)
 
 os.makedirs("shots", exist_ok=True)
-adb("install", "-r", "app/build/outputs/apk/debug/app-debug.apk")
-launch(); shot("00-onboarding")
-seed(); launch()
+release = len(sys.argv) > 2  # second argument: smoke-test a release APK, which can't be seeded
+if release: subprocess.run(["adb", "uninstall", PKG], capture_output=True)
+adb("logcat", "-c")
+adb("install", "-r", sys.argv[2] if release else "app/build/outputs/apk/debug/app-debug.apk")
+launch()
+if not release: shot("00-onboarding"); seed(); launch()
 for line in open(sys.argv[1]).read().split("\n"):
     cmd, _, arg = line.partition(" ")
     if cmd == "tap": tap(arg)
     elif cmd == "shot": shot(arg)
     elif cmd == "scroll": scroll()
     elif cmd == "back": adb("shell", "input", "keyevent", "4"); time.sleep(1.5)
-open("shots/logcat.txt", "wb").write(adb("logcat", "-d", "-s", "AndroidRuntime:E"))
+open("shots/logcat-release.txt" if release else "shots/logcat.txt", "wb").write(adb("logcat", "-d", "-s", "AndroidRuntime:E"))

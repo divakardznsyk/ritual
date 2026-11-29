@@ -74,7 +74,7 @@ fun FoodScreen(s: Store, date: LocalDate, select: (LocalDate) -> Unit, open: (St
     Panel {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Small("Calories eaten"); Dots(kcal); Small("of ${t.kcal}")
+                Small("Calories eaten"); Big("$kcal", 48); Small("of ${t.kcal}")
             }
             Gauge(kcal, t.kcal, 112.dp) { Big("${kotlin.math.abs(t.kcal - kcal)}", 24); Small(if (kcal <= t.kcal) "left" else "over") }
         }
@@ -129,6 +129,7 @@ fun AddFood(s: Store, date: LocalDate, initial: String, close: () -> Unit) {
     var meal by rememberSaveable { mutableStateOf(initial) }
     var query by rememberSaveable { mutableStateOf("") }
     var creating by remember { mutableStateOf(false) }
+    var showAll by remember { mutableStateOf(false) }
     val entries = foods(s["food:$date"]).filter { it.mealOrDefault() == meal }
     fun log(f: Food) = s.addFood(date, f.copy(meal = meal))
 
@@ -172,7 +173,9 @@ fun AddFood(s: Store, date: LocalDate, initial: String, close: () -> Unit) {
         }
     }
 
-    val all = (foods(s["foods"]) + FOODS).filter { matches(it.name) }
+    val found = (foods(s["foods"]) + FOODS).filter { matches(it.name) }
+    // composing every food at once makes this screen slow to open
+    val all = if (showAll || query.isNotBlank()) found else found.take(12)
     // Recently eaten foods float to the top when not searching
     val recent = if (query.isBlank()) s.keys("food:").takeLast(7).reversed().flatMap { foods(s[it]) }.map { it.copy(meal = "") }.distinct().take(5) else emptyList()
     listOf("Recent" to recent, (if (query.isBlank()) "All foods" else "Results") to all).forEach { (title, list) ->
@@ -189,6 +192,7 @@ fun AddFood(s: Store, date: LocalDate, initial: String, close: () -> Unit) {
         }
     }
     if (all.isEmpty()) Small("Nothing called \"$query\". Create it once and it stays in your list")
+    if (all.size < found.size) Pill("Show all ${found.size} foods", Modifier.fillMaxWidth()) { showAll = true }
     Pill("Create food", Modifier.fillMaxWidth()) { creating = true }
 
     if (creating) Ask(

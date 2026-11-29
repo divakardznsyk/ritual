@@ -13,6 +13,9 @@ shot 05c-key
 tap Cancel
 tap Done
 tap Workout
+tap Change gym days
+shot 05d-days
+tap Cancel
 tap Mon
 shot 06-workout
 scroll

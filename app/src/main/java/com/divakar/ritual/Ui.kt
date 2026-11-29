@@ -6,6 +6,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import android.util.LruCache
+import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -80,29 +84,6 @@ fun Small(text: String, color: Color = Muted, modifier: Modifier = Modifier) =
 fun Body(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier, color = Bone, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
 
-private val DOTS = mapOf(
-    '0' to "01110 10001 10001 10001 10001 10001 01110", '1' to "00100 01100 00100 00100 00100 00100 01110",
-    '2' to "01110 10001 00001 00010 00100 01000 11111", '3' to "11110 00001 00001 01110 00001 00001 11110",
-    '4' to "00010 00110 01010 10010 11111 00010 00010", '5' to "11111 10000 11110 00001 00001 10001 01110",
-    '6' to "00110 01000 10000 11110 10001 10001 01110", '7' to "11111 00001 00010 00100 01000 01000 01000",
-    '8' to "01110 10001 10001 01110 10001 10001 01110", '9' to "01110 10001 10001 01111 00001 00010 01100",
-)
-
-/** Dot-matrix numerals for the one hero figure on a screen. */
-@Composable
-fun Dots(number: Int, color: Color = Bone, height: Dp = 56.dp) {
-    val text = number.toString()
-    val pitch = height / 7
-    Canvas(Modifier.size(pitch * (text.length * 6 - 1), height).semantics { contentDescription = text }) {
-        val p = size.height / 7
-        text.forEachIndexed { n, ch ->
-            DOTS[ch]?.split(" ")?.forEachIndexed { y, row ->
-                row.forEachIndexed { x, on -> if (on == '1') drawCircle(color, p * 0.46f, Offset((n * 6 + x + 0.5f) * p, (y + 0.5f) * p)) }
-            }
-        }
-    }
-}
-
 @Composable
 fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, color: Color = Surface1, content: @Composable ColumnScope.() -> Unit) = Column(
     modifier.fillMaxWidth().clip(CardShape).background(color)
@@ -122,10 +103,12 @@ fun Pill(label: String, modifier: Modifier = Modifier, primary: Boolean = false,
 }
 
 @Composable
-fun Meter(value: Int, goal: Int, modifier: Modifier = Modifier, color: Color = Blood, track: Color = Surface2) =
+fun Meter(value: Int, goal: Int, modifier: Modifier = Modifier, color: Color = Blood, track: Color = Surface2) {
+    val fill by animateFloatAsState((value / goal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f), tween(250), label = "meter")
     Box(modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(track)) {
-        Box(Modifier.fillMaxWidth((value / goal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(color))
+        Box(Modifier.fillMaxWidth(fill).fillMaxHeight().clip(CircleShape).background(color))
     }
+}
 
 /** Open-bottomed progress arc around a number. */
 @Composable
@@ -270,11 +253,20 @@ fun Ruler(value: Float, onChange: (Float) -> Unit, range: ClosedFloatingPointRan
     }
 }
 
+private val photos = object : LruCache<String, ImageBitmap>(24 * 1024) {
+    override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4 / 1024
+}
+
 @Composable
 fun Photo(id: String, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val image = remember(id) { context.assets.open("ex/$id.jpg").use { BitmapFactory.decodeStream(it) }.asImageBitmap() }
-    Image(image, null, modifier.clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+    val context = LocalContext.current.applicationContext
+    val image by produceState(photos.get(id), id) {
+        value = photos.get(id) ?: withContext(Dispatchers.IO) {
+            context.assets.open("ex/$id.jpg").use { BitmapFactory.decodeStream(it) }.asImageBitmap()
+        }.also { photos.put(id, it) }
+    }
+    val shape = modifier.defaultMinSize(minHeight = 64.dp).clip(RoundedCornerShape(12.dp))
+    image?.let { Image(it, null, shape, contentScale = ContentScale.Crop) } ?: Box(shape.background(Surface2))
 }
 
 /** Asks for one or more values; Save is ignored until `onSave` accepts them. */

@@ -32,6 +32,9 @@ fun portion(name: String, grams: Int, kcal: Double, p: Double, c: Double, f: Dou
     return Food(clean("${clean(name).take(30)}, $grams g"), at(kcal), at(p), at(c), at(f))
 }
 
+/** Timeouts, overload, a missing model or a per-model limit: another model may still answer. */
+fun tryNextModel(status: Int) = status == 0 || status == 404 || status == 429 || status >= 500
+
 fun clean(s: String) = s.replace(Regex("[|\n\r]"), " ").trim().take(40)
 fun lines(s: String?) = s?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
 fun foods(s: String?) = lines(s).mapNotNull { l ->
@@ -93,13 +96,19 @@ private val calf = listOf(o("Standing_Calf_Raises", "calfm"), o("Smith_Machine_C
 private val knee = listOf(o("Hanging_Leg_Raise", "pullup"), o("Knee_Hip_Raise_On_Parallel_Bars", "dips"), o("Reverse_Crunch"))
 private val farmer = listOf(o("Farmers_Walk", "db"), home("Farmers_Walk", BAG))
 
-val PLAN: Map<DayOfWeek, Pair<String, List<Slot>>> = mapOf(
-    MONDAY to ("Push" to listOf(Slot("incline", 3, 8, 10, incline), Slot("ohp", 3, 8, 10, ohp), Slot("lateral", 4, 12, 15, lateral), Slot("pushdown", 3, 10, 15, pushdown), Slot("overhead", 2, 10, 12, overhead))),
-    TUESDAY to ("Pull" to listOf(Slot("pulldown", 3, 8, 12, pulldown), Slot("row", 3, 8, 12, row), Slot("rear", 3, 12, 15, rear), Slot("curl", 3, 8, 12, curl), Slot("hammer", 3, 10, 12, hammer))),
-    WEDNESDAY to ("Legs and core" to listOf(Slot("squat", 3, 8, 10, squat), Slot("rdl", 3, 8, 10, rdl), Slot("press", 2, 10, 12, press), Slot("calf", 3, 12, 15, calf), Slot("knee", 3, 8, 15, knee))),
-    FRIDAY to ("Shoulders and arms" to listOf(Slot("ohp2", 3, 8, 10, ohp), Slot("lateral2", 4, 12, 15, lateral), Slot("revfly", 3, 12, 15, revfly), Slot("inclcurl", 3, 10, 12, inclcurl), Slot("dip", 3, 8, 12, dip), Slot("wrist", 2, 12, 15, wrist))),
-    SATURDAY to ("Upper and core" to listOf(Slot("bench", 3, 6, 10, bench), Slot("onearm", 3, 8, 12, onearm), Slot("pushup", 2, 8, 20, listOf(o("Pushups"))), Slot("farmer", 3, 30, 40, farmer, "metres"), Slot("plank", 3, 30, 45, listOf(o("Plank")), "seconds"))),
+val SESSIONS: List<Pair<String, List<Slot>>> = listOf(
+    ("Push" to listOf(Slot("incline", 3, 8, 10, incline), Slot("ohp", 3, 8, 10, ohp), Slot("lateral", 4, 12, 15, lateral), Slot("pushdown", 3, 10, 15, pushdown), Slot("overhead", 2, 10, 12, overhead))),
+    ("Pull" to listOf(Slot("pulldown", 3, 8, 12, pulldown), Slot("row", 3, 8, 12, row), Slot("rear", 3, 12, 15, rear), Slot("curl", 3, 8, 12, curl), Slot("hammer", 3, 10, 12, hammer))),
+    ("Legs and core" to listOf(Slot("squat", 3, 8, 10, squat), Slot("rdl", 3, 8, 10, rdl), Slot("press", 2, 10, 12, press), Slot("calf", 3, 12, 15, calf), Slot("knee", 3, 8, 15, knee))),
+    ("Shoulders and arms" to listOf(Slot("ohp2", 3, 8, 10, ohp), Slot("lateral2", 4, 12, 15, lateral), Slot("revfly", 3, 12, 15, revfly), Slot("inclcurl", 3, 10, 12, inclcurl), Slot("dip", 3, 8, 12, dip), Slot("wrist", 2, 12, 15, wrist))),
+    ("Upper and core" to listOf(Slot("bench", 3, 6, 10, bench), Slot("onearm", 3, 8, 12, onearm), Slot("pushup", 2, 8, 20, listOf(o("Pushups"))), Slot("farmer", 3, 30, 40, farmer, "metres"), Slot("plank", 3, 30, 45, listOf(o("Plank")), "seconds"))),
 )
+
+/** The five sessions land on the chosen weekdays in order. Anything but five valid days means Monday to Friday. */
+fun week(days: String?): Map<DayOfWeek, Pair<String, List<Slot>>> {
+    val chosen = days?.split(",")?.mapNotNull { it.toIntOrNull()?.takeIf { n -> n in 1..7 } }?.distinct()?.sorted()
+    return (chosen?.takeIf { it.size == 5 } ?: (1..5).toList()).map { DayOfWeek.of(it) }.zip(SESSIONS).toMap()
+}
 
 /** Two sets per exercise for the first 14 days. */
 fun plannedSets(slot: Slot, start: LocalDate, day: LocalDate) =

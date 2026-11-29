@@ -6,6 +6,11 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -51,12 +56,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Page(modifier: Modifier = Modifier, pageKey: Any, content: @Composable ColumnScope.() -> Unit) = key(pageKey) {
-    Column(
-        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
-    )
-}
+private fun Page(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
+    modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
+)
 
 /** `over` is a full-screen layer above the tabs: "add:<meal>", "ex:<day>:<slot>" or "machines". */
 @Composable
@@ -67,16 +70,21 @@ private fun Home(s: Store) {
     val date = s.today.value.minusDays(daysBack.toLong())
     BackHandler(over != "" || tab != "Today") { if (over != "") over = "" else tab = "Today" }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Page(Modifier.weight(1f), over.ifEmpty { tab }) {
-            val open: (String) -> Unit = { over = it }
-            when {
-                over == "machines" -> { Header("My gym", back = { over = "" }); Machines(s) }
-                over.startsWith("add:") -> AddFood(s, date, over.substringAfter(':')) { over = "" }
-                over.startsWith("ex:") -> ExerciseScreen(s, DayOfWeek.valueOf(over.split(':')[1]), over.split(':')[2], open) { over = "" }
-                tab == "Today" -> Today(s, { daysBack = 0; tab = it }) { daysBack = ChronoUnit.DAYS.between(it, s.today.value).toInt(); tab = "Food" }
-                tab == "Food" -> FoodScreen(s, date, { daysBack = ChronoUnit.DAYS.between(it, s.today.value).toInt() }, open)
-                tab == "Workout" -> Workout(s, open)
-                else -> Progress(s)
+        AnimatedContent(
+            over.ifEmpty { tab }, Modifier.weight(1f).fillMaxWidth(),
+            transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(90)) }, label = "page",
+        ) { page ->
+            Page(Modifier.fillMaxSize()) {
+                val open: (String) -> Unit = { over = it }
+                when {
+                    page == "machines" -> { Header("My gym", back = { over = "" }); Machines(s) }
+                    page.startsWith("add:") -> AddFood(s, date, page.substringAfter(':')) { over = "" }
+                    page.startsWith("ex:") -> ExerciseScreen(s, DayOfWeek.valueOf(page.split(':')[1]), page.split(':')[2], open) { over = "" }
+                    page == "Today" -> Today(s) { daysBack = 0; tab = it }
+                    page == "Food" -> FoodScreen(s, date, { daysBack = ChronoUnit.DAYS.between(it, s.today.value).toInt() }, open)
+                    page == "Workout" -> Workout(s, open)
+                    else -> Progress(s)
+                }
             }
         }
         RestTimer()
@@ -113,7 +121,7 @@ private fun Onboarding(s: Store) {
     var age by rememberSaveable { mutableFloatStateOf(20f) }
     BackHandler(step > 0) { step-- }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Page(Modifier.weight(1f), step) {
+        key(step) { Page(Modifier.weight(1f)) {
             when (step) {
                 0 -> { Big("What do you weigh?", 48); Ruler(kg, { kg = it }, 30f..150f, 0.5f, "kg") }
                 1 -> { Big("How tall are you?", 48); Ruler(cm, { cm = it }, 130f..210f, 1f, "cm"); Small("5′6″ is 168 cm, 5′7″ is 170 cm") }
@@ -123,12 +131,12 @@ private fun Onboarding(s: Store) {
                     val t = targets(kg, cm.toInt(), age.toInt())
                     Big("Your ritual", 48); Big("${t.kcal}", 96, Blood)
                     Body("kcal a day for a lean bulk")
-                    Small("${t.protein} g protein · ${t.carbs} g carbs · ${t.fat} g fat\n5 training days: Mon, Tue, Wed, Fri, Sat\n2 sets per exercise for the first 2 weeks\nEstimates for a male, moderately active")
+                    Small("${t.protein} g protein · ${t.carbs} g carbs · ${t.fat} g fat\n5 training days, Monday to Friday. Change them in Workout\n2 sets per exercise for the first 2 weeks\nEstimates for a male, moderately active")
                     val bmi = kg / (cm / 100 * cm / 100)
                     if (bmi >= 23) Small("At your size a bulk may not suit you. Edit the calories in Progress", Bone)
                 }
             }
-        }
+        } }
         Pill(if (step < 4) "Next" else "Start", Modifier.fillMaxWidth().padding(16.dp), primary = true) {
             if (step < 4) step++ else {
                 val t = targets(kg, cm.toInt(), age.toInt())

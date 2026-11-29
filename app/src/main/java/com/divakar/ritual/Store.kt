@@ -29,13 +29,14 @@ class Store(context: Context) {
     val tasks get() = if (this["tasks"] == null) listOf("Creatine, 3–5 g", "Stretch, 5 min", "Sleep 7 hours or more") else list("tasks")
     val start: LocalDate get() = this["start"]?.let(LocalDate::parse) ?: today.value
     val targets get() = Targets(int("kcal", 2550), int("protein", 90), int("fat", 70), int("carbs", 390))
+    val plan get() = week(this["gymDays"])
     val waterGoal get() = int("waterGoal", 3000)
     val stepGoal get() = int("stepGoal", 8000)
 
     /** Re-evaluates today's slide only, so editing tasks later never rewrites history. */
     fun checkSlide() {
         val d = today.value
-        val planned = PLAN[d.dayOfWeek]?.second?.sumOf { plannedSets(it, start, d) } ?: 0
+        val planned = plan[d.dayOfWeek]?.second?.sumOf { plannedSets(it, start, d) } ?: 0
         val ok = slideEarned(tasks, list("done:$d"), int("water:$d", 0), waterGoal, list("sets:$d").size, planned)
         if (ok != (this["slide:$d"] != null)) this["slide:$d"] = if (ok) "1" else null
     }
