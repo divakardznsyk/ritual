@@ -11,6 +11,8 @@ shot 05b-add-food
 tap Photo estimate
 shot 05c-key
 tap Cancel
+tap Scan barcode
+shot 05e-barcode
 tap Done
 tap Workout
 tap Change gym days
