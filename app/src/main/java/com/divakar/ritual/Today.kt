@@ -50,7 +50,7 @@ fun Today(s: Store, go: (String) -> Unit) {
     val kcal = eaten.sumOf { it.kcal }
     Panel(onClick = { go("Food") }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            Gauge(kcal, t.kcal, 128.dp) { Big("${abs(t.kcal - kcal)}", 28); Small(if (kcal <= t.kcal) "kcal left" else "kcal over") }
+            Gauge(kcal, t.kcal, 112.dp) { Big("${abs(t.kcal - kcal)}", 28); Small(if (kcal <= t.kcal) "kcal left" else "kcal over") }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 MacroLine("Protein", eaten.sumOf { it.p }, t.protein, Blood)
                 MacroLine("Carbs", eaten.sumOf { it.c }, t.carbs, Amber)
@@ -60,25 +60,27 @@ fun Today(s: Store, go: (String) -> Unit) {
     }
 
     Panel {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Big("Checklist", 18)
-            TextButton({ editing = !editing }) { Text(if (editing) "Done" else "Edit", color = Muted) }
-        }
-        // Steps tick themselves at the goal, or by hand when the phone didn't count them
-        val walked = s["walked:$d"] != null
-        Check("Walk %,d steps".format(s.stepGoal), walked || steps >= s.stepGoal, "%,d counted".format(steps), {
-            s["walked:$d"] = if (walked) null else "1"
-        }) {
-            if (!permitted) TextButton({ ask.launch(READ_STEPS) }) { Text("Auto", color = Bone) }
-            TextButton({ dialog = "steps" }) { Text("Enter", color = Bone) }
-        }
-        s.tasks.forEach { task ->
-            val on = task in done
-            Check(task, on, null, { s["done:$d"] = (if (on) done - task else done + task).joinToString("\n"); s.checkSlide() }) {
-                if (editing) IconBtn(R.drawable.i_trash_2, "Remove $task") { s["tasks"] = (s.tasks - task).joinToString("\n"); s.checkSlide() }
+        Column {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Big("Checklist", 18)
+                TextButton({ editing = !editing }) { Text(if (editing) "Done" else "Edit", color = Muted) }
             }
+            // Steps tick themselves at the goal, or by hand when the phone didn't count them
+            val walked = s["walked:$d"] != null
+            Check("Walk %,d steps".format(s.stepGoal), walked || steps >= s.stepGoal, "%,d counted".format(steps), {
+                s["walked:$d"] = if (walked) null else "1"
+            }) {
+                if (!permitted) TextButton({ ask.launch(READ_STEPS) }) { Text("Auto", color = Bone) }
+                TextButton({ dialog = "steps" }) { Text("Enter", color = Bone) }
+            }
+            s.tasks.forEach { task ->
+                val on = task in done
+                Check(task, on, null, { s["done:$d"] = (if (on) done - task else done + task).joinToString("\n"); s.checkSlide() }) {
+                    if (editing) IconBtn(R.drawable.i_trash_2, "Remove $task") { s["tasks"] = (s.tasks - task).joinToString("\n"); s.checkSlide() }
+                }
+            }
+            if (editing || s.tasks.isEmpty()) Pill("Add habit", Modifier.fillMaxWidth()) { dialog = "task" }
         }
-        if (editing || s.tasks.isEmpty()) Pill("Add habit", Modifier.fillMaxWidth()) { dialog = "task" }
     }
 
     Panel {
