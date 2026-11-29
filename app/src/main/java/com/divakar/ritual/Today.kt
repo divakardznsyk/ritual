@@ -65,10 +65,8 @@ fun Today(s: Store, go: (String) -> Unit, openDay: (java.time.LocalDate) -> Unit
         val planned = day?.second?.sumOf { plannedSets(it, s.start, d) } ?: 0
         val logged = s.list("sets:$d").size
         Panel(Modifier.weight(1f).fillMaxHeight(), onClick = { go("Workout") }, color = Blood) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Small("Workout", Color.White); Glyph(R.drawable.i_dumbbell, Color.White)
-            }
-            Spacer(Modifier.weight(1f))
+            Small("Workout", Color.White)
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Glyph(R.drawable.i_dumbbell, Color.White, 72.dp) }
             Big(day?.first ?: "Rest day", 24, Color.White)
             Small(if (day == null) "Walk, eat, sleep" else "$logged of $planned sets", Color.White)
             if (day != null) Meter(logged, planned, color = Color.White, track = Color.Black.copy(alpha = 0.25f))
