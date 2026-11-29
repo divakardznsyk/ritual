@@ -1,13 +1,16 @@
 shot 01-today
 scroll
 shot 02-today-more
-tap Diary
-shot 03-diary
+tap Food
+shot 03-food
 scroll
-shot 04-diary-more
+shot 04-food-more
 tap Log food
 shot 05-add-food
 shot 05b-add-food
+tap Photo estimate
+shot 05c-key
+tap Cancel
 tap Done
 tap Workout
 tap Mon

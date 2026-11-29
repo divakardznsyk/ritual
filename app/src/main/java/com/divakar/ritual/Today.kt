@@ -19,7 +19,7 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 
 @Composable
-fun Today(s: Store, go: (String) -> Unit, open: (String) -> Unit) {
+fun Today(s: Store, go: (String) -> Unit, openDay: (java.time.LocalDate) -> Unit) {
     val d = s.today.value
     val context = LocalContext.current
     val eaten = foods(s["food:$d"])
@@ -42,64 +42,76 @@ fun Today(s: Store, go: (String) -> Unit, open: (String) -> Unit) {
     while (s["slide:$back"] != null) { streak++; back = back.minusDays(1) }
     Header("Today", d.format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))) {
         Row(
-            Modifier.clip(CircleShape).background(Surface1).padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.clip(CircleShape).background(Surface1).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) { Glyph(R.drawable.i_flame, Blood, 20.dp, "Streak"); Big("$streak", 24) }
+        ) { Glyph(R.drawable.i_flame, Blood, 20.dp, "Streak"); Big("$streak", 20) }
     }
+    DateStrip(s, d) { if (it != d) openDay(it) }
 
     val kcal = eaten.sumOf { it.kcal }
-    Panel(onClick = { go("Diary") }) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Ring(kcal, t.kcal, 152.dp) {
-                Big("${abs(t.kcal - kcal)}", 44)
-                Small(if (kcal <= t.kcal) "kcal left" else "kcal over")
+    Panel(onClick = { go("Food") }) {
+        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Small(if (kcal <= t.kcal) "Calories left" else "Calories over")
+                Dots(abs(t.kcal - kcal))
+                Small("$kcal eaten of ${t.kcal}")
             }
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column { Small("Goal"); Big("${t.kcal}", 28) }
-                Column { Small("Eaten"); Big("$kcal", 28) }
-            }
-        }
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Macro("Protein", eaten.sumOf { it.p }, t.protein)
-            Macro("Carbs", eaten.sumOf { it.c }, t.carbs)
-            Macro("Fat", eaten.sumOf { it.f }, t.fat)
+            Gauge(kcal, t.kcal, 96.dp) { Big("${kcal * 100 / t.kcal}%", 20) }
         }
     }
+    Macros(eaten, t)
 
-    Panel(onClick = { go("Workout") }) {
-        if (day == null) Item("Rest day", "Walk, eat well, sleep. Next session is waiting in Workout")
-        else {
-            val planned = day.second.sumOf { plannedSets(it, s.start, d) }
-            val logged = s.list("sets:$d").size
-            Item(
-                day.first, "${day.second.size} exercises · $logged of $planned sets",
-                leading = { Photo(day.second.first().pick(s.equipment, s["swap:${day.second.first().key}"]).id, Modifier.size(64.dp)) },
-                trailing = { Glyph(R.drawable.i_chevron_right, Muted) },
-            )
-            Meter(logged, planned)
-        }
-    }
-
-    Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Panel(Modifier.weight(1f).fillMaxHeight()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { Glyph(R.drawable.i_droplet, Blood, 16.dp); Small("Water") }
-            Column { Big("%.2f L".format(water / 1000f), 32); Small("of %.1f L".format(s.waterGoal / 1000f)) }
-            Meter(water, s.waterGoal)
+    Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val planned = day?.second?.sumOf { plannedSets(it, s.start, d) } ?: 0
+        val logged = s.list("sets:$d").size
+        Panel(Modifier.weight(1f).fillMaxHeight(), onClick = { go("Workout") }, color = Blood) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                IconBtn(R.drawable.i_minus, "Remove 250 ml") { s["water:$d"] = maxOf(0, water - 250).toString(); s.checkSlide() }
-                IconBtn(R.drawable.i_plus, "Add 250 ml", fill = Blood) { s["water:$d"] = (water + 250).toString(); s.checkSlide() }
+                Small("Workout", Color.White); Glyph(R.drawable.i_dumbbell, Color.White)
+            }
+            Spacer(Modifier.weight(1f))
+            Big(day?.first ?: "Rest day", 24, Color.White)
+            Small(if (day == null) "Walk, eat, sleep" else "$logged of $planned sets", Color.White)
+            if (day != null) Meter(logged, planned, color = Color.White, track = Color.Black.copy(alpha = 0.25f))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Panel {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { Glyph(R.drawable.i_droplet, Blood, 16.dp); Small("Water") }
+                Row(verticalAlignment = Alignment.Bottom) { Big("%.2f".format(water / 1000f), 28); Small(" / %.1f L".format(s.waterGoal / 1000f), modifier = Modifier.padding(bottom = 6.dp)) }
+                Meter(water, s.waterGoal)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    IconBtn(R.drawable.i_minus, "Remove 250 ml") { s["water:$d"] = maxOf(0, water - 250).toString(); s.checkSlide() }
+                    IconBtn(R.drawable.i_plus, "Add 250 ml", fill = Blood) { s["water:$d"] = (water + 250).toString(); s.checkSlide() }
+                }
+            }
+            Panel(onClick = { dialog = "steps" }) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { Glyph(R.drawable.i_footprints, Blood, 16.dp); Small("Steps") }
+                Row(verticalAlignment = Alignment.Bottom) { Big("%,d".format(steps), 28) }
+                Meter(steps, s.stepGoal)
+                if (!permitted) TextButton({ ask.launch(READ_STEPS) }) { Text("Auto count", color = Bone) } else Small("Goal %,d".format(s.stepGoal))
             }
         }
-        Panel(Modifier.weight(1f).fillMaxHeight(), onClick = { dialog = "steps" }) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { Glyph(R.drawable.i_footprints, Blood, 16.dp); Small("Steps") }
-            Column { Big("%,d".format(steps), 32); Small("of %,d".format(s.stepGoal)) }
-            Meter(steps, s.stepGoal)
-            if (!permitted) TextButton({ ask.launch(READ_STEPS) }) { Text("Auto count", color = Bone) } else Small("Tap to edit")
+    }
+
+    val weights = s.keys("bw:").mapNotNull { s[it]?.toFloatOrNull() }
+    if (weights.isNotEmpty()) Panel(onClick = { go("Progress") }) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column {
+                Small("Body weight")
+                Row(verticalAlignment = Alignment.Bottom) { Big("${weights.last()}", 32); Small(" kg", modifier = Modifier.padding(bottom = 8.dp)) }
+                Small(if (weights.size > 1) "%+.1f kg since last entry".format(weights.last() - weights[weights.size - 2]) else "First entry")
+            }
+            val shown = weights.takeLast(7)
+            val low = shown.min() - 0.5f
+            Row(Modifier.height(64.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                shown.forEachIndexed { i, w ->
+                    Box(Modifier.width(8.dp).fillMaxHeight((w - low) / (shown.max() - low)).clip(CircleShape).background(if (i == shown.lastIndex) Blood else Surface2))
+                }
+            }
         }
     }
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Big("Habits", 24)
+        Big("Habits", 20)
         TextButton({ editing = !editing }) { Text(if (editing) "Done" else "Edit", color = Muted) }
     }
     Panel {
@@ -131,9 +143,3 @@ fun Today(s: Store, go: (String) -> Unit, open: (String) -> Unit) {
     }
 }
 
-@Composable
-private fun RowScope.Macro(name: String, value: Int, goal: Int) = Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Small(name)
-    Row(verticalAlignment = Alignment.Bottom) { Big("$value", 24); Small(" / $goal g") }
-    Meter(value, goal, color = Bone)
-}

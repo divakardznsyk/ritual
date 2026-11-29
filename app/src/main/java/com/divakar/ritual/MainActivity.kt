@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 
 class MainActivity : ComponentActivity() {
     private lateinit var store: Store
@@ -72,21 +73,24 @@ private fun Home(s: Store) {
                 over == "machines" -> { Header("My gym", back = { over = "" }); Machines(s) }
                 over.startsWith("add:") -> AddFood(s, date, over.substringAfter(':')) { over = "" }
                 over.startsWith("ex:") -> ExerciseScreen(s, DayOfWeek.valueOf(over.split(':')[1]), over.split(':')[2], open) { over = "" }
-                tab == "Today" -> Today(s, { daysBack = 0; tab = it }, open)
-                tab == "Diary" -> Diary(s, date, { daysBack = (daysBack + it).coerceAtLeast(0) }, open)
+                tab == "Today" -> Today(s, { daysBack = 0; tab = it }) { daysBack = ChronoUnit.DAYS.between(it, s.today.value).toInt(); tab = "Food" }
+                tab == "Food" -> FoodScreen(s, date, { daysBack = ChronoUnit.DAYS.between(it, s.today.value).toInt() }, open)
                 tab == "Workout" -> Workout(s, open)
                 else -> Progress(s)
             }
         }
         RestTimer()
-        if (over == "") Row(Modifier.fillMaxWidth().background(Surface1).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            NavItem("Today", R.drawable.i_house, tab) { tab = it }
-            NavItem("Diary", R.drawable.i_book_open, tab) { tab = it; daysBack = 0 }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                IconBtn(R.drawable.i_plus, "Log food", Modifier.size(64.dp), Blood) { daysBack = 0; over = "add:" + mealAt(LocalTime.now().hour) }
+        if (over == "") Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.weight(1f).clip(CircleShape).background(Surface2).padding(4.dp)) {
+                NavItem("Today", R.drawable.i_house, tab) { tab = it }
+                NavItem("Food", R.drawable.i_utensils, tab) { tab = it; daysBack = 0 }
+                NavItem("Workout", R.drawable.i_dumbbell, tab) { tab = it }
+                NavItem("Progress", R.drawable.i_chart_line, tab) { tab = it }
             }
-            NavItem("Workout", R.drawable.i_dumbbell, tab) { tab = it }
-            NavItem("Progress", R.drawable.i_chart_line, tab) { tab = it }
+            IconBtn(R.drawable.i_plus, "Log food", Modifier.size(64.dp), Blood) {
+                if (tab != "Food") daysBack = 0
+                over = "add:" + mealAt(LocalTime.now().hour)
+            }
         }
     }
 }
@@ -94,13 +98,11 @@ private fun Home(s: Store) {
 @Composable
 private fun RowScope.NavItem(name: String, icon: Int, tab: String, select: (String) -> Unit) {
     val on = name == tab
-    Column(
-        Modifier.weight(1f).height(64.dp).selectable(selected = on, role = Role.Tab) { select(name) },
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        Glyph(icon, if (on) Blood else Muted)
-        Text(name, color = if (on) Bone else Muted, fontSize = 12.sp)
-    }
+    Box(
+        Modifier.weight(1f).height(56.dp).clip(CircleShape).background(if (on) Bone else Surface2)
+            .selectable(selected = on, role = Role.Tab) { select(name) },
+        contentAlignment = Alignment.Center,
+    ) { Glyph(icon, if (on) Color.Black else Muted, label = name) }
 }
 
 @Composable

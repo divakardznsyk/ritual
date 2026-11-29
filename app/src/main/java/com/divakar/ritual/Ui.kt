@@ -6,6 +6,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
+import java.time.LocalDate
+import java.util.Locale
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -40,33 +48,64 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
-// One accent, one grey family. Cards 20dp, actions are pills.
-val Blood = Color(0xFFD7202D)
+// One accent, one grey family. Cards 24dp, actions are pills. Amber and violet only tell macros apart.
+val Blood = Color(0xFFE0362C)
+val Amber = Color(0xFFF0A92E)
+val Violet = Color(0xFF9B7BFF)
 val Bone = Color(0xFFF2F0EE)
 val Muted = Color(0xFF9A9796)
-val Surface1 = Color(0xFF151414)
-val Surface2 = Color(0xFF232121)
-val CardShape = RoundedCornerShape(20.dp)
+val Surface1 = Color(0xFF141313)
+val Surface2 = Color(0xFF252323)
+val CardShape = RoundedCornerShape(24.dp)
 
-private val Display = FontFamily(Font(R.font.barlow_condensed))
+@OptIn(ExperimentalTextApi::class)
+val Sans = FontFamily(listOf(300, 400, 500, 700).map { w ->
+    Font(R.font.dm_sans, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+})
 
 @Composable
 fun Big(text: String, size: Int = 44, color: Color = Bone, modifier: Modifier = Modifier) = Text(
     text, modifier, color = color,
-    style = TextStyle(fontFamily = Display, fontSize = size.sp, lineHeight = (size * 0.98f).sp, fontFeatureSettings = "tnum"),
+    style = TextStyle(
+        fontFamily = Sans, fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = (size * 1.15f).sp,
+        letterSpacing = if (size >= 28) (-0.02f).em else 0.em, fontFeatureSettings = "tnum",
+    ),
 )
 
 @Composable
 fun Small(text: String, color: Color = Muted, modifier: Modifier = Modifier) =
-    Text(text, modifier, color = color, fontSize = 14.sp, lineHeight = 20.sp)
+    Text(text, modifier, color = color, fontFamily = Sans, fontSize = 13.sp, lineHeight = 18.sp)
 
 @Composable
 fun Body(text: String, modifier: Modifier = Modifier) =
-    Text(text, modifier, color = Bone, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(text, modifier, color = Bone, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+
+private val DOTS = mapOf(
+    '0' to "01110 10001 10001 10001 10001 10001 01110", '1' to "00100 01100 00100 00100 00100 00100 01110",
+    '2' to "01110 10001 00001 00010 00100 01000 11111", '3' to "11110 00001 00001 01110 00001 00001 11110",
+    '4' to "00010 00110 01010 10010 11111 00010 00010", '5' to "11111 10000 11110 00001 00001 10001 01110",
+    '6' to "00110 01000 10000 11110 10001 10001 01110", '7' to "11111 00001 00010 00100 01000 01000 01000",
+    '8' to "01110 10001 10001 01110 10001 10001 01110", '9' to "01110 10001 10001 01111 00001 00010 01100",
+)
+
+/** Dot-matrix numerals for the one hero figure on a screen. */
+@Composable
+fun Dots(number: Int, color: Color = Bone, height: Dp = 56.dp) {
+    val text = number.toString()
+    val pitch = height / 7
+    Canvas(Modifier.size(pitch * (text.length * 6 - 1), height).semantics { contentDescription = text }) {
+        val p = size.height / 7
+        text.forEachIndexed { n, ch ->
+            DOTS[ch]?.split(" ")?.forEachIndexed { y, row ->
+                row.forEachIndexed { x, on -> if (on == '1') drawCircle(color, p * 0.46f, Offset((n * 6 + x + 0.5f) * p, (y + 0.5f) * p)) }
+            }
+        }
+    }
+}
 
 @Composable
-fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) = Column(
-    modifier.fillMaxWidth().clip(CardShape).background(Surface1)
+fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, color: Color = Surface1, content: @Composable ColumnScope.() -> Unit) = Column(
+    modifier.fillMaxWidth().clip(CardShape).background(color)
         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
 )
@@ -79,28 +118,68 @@ fun Pill(label: String, modifier: Modifier = Modifier, primary: Boolean = false,
             .clickable(role = Role.Button) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
             .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = Color.White, fontSize = 16.sp, textAlign = TextAlign.Center) }
+    ) { Text(label, color = Color.White, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 15.sp, textAlign = TextAlign.Center) }
 }
 
 @Composable
-fun Meter(value: Int, goal: Int, modifier: Modifier = Modifier, color: Color = Blood) =
-    Box(modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Surface2)) {
+fun Meter(value: Int, goal: Int, modifier: Modifier = Modifier, color: Color = Blood, track: Color = Surface2) =
+    Box(modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(track)) {
         Box(Modifier.fillMaxWidth((value / goal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(color))
     }
 
-/** The one bright element: progress around a number. */
+/** Open-bottomed progress arc around a number. */
 @Composable
-fun Ring(value: Int, goal: Int, size: Dp, content: @Composable ColumnScope.() -> Unit) {
-    val sweep by animateFloatAsState((value / goal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) * 360f, tween(300), label = "ring")
+fun Gauge(value: Int, goal: Int, size: Dp, content: @Composable ColumnScope.() -> Unit) {
+    val sweep by animateFloatAsState((value / goal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) * 270f, tween(300), label = "gauge")
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val w = 12.dp.toPx()
+            val w = 10.dp.toPx()
             val box = Size(this.size.width - w, this.size.height - w)
             val at = Offset(w / 2, w / 2)
-            drawArc(Surface2, 0f, 360f, false, at, box, style = Stroke(w))
-            if (sweep > 0f) drawArc(Blood, -90f, sweep, false, at, box, style = Stroke(w, cap = StrokeCap.Round))
+            val stroke = Stroke(w, cap = StrokeCap.Round)
+            drawArc(Surface2, 135f, 270f, false, at, box, style = stroke)
+            if (sweep > 0f) drawArc(Blood, 135f, sweep, false, at, box, style = stroke)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, content = content)
+    }
+}
+
+@Composable
+fun Macros(eaten: List<Food>, t: Targets) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    listOf(
+        Macro("Protein", R.drawable.i_drumstick, Blood, eaten.sumOf { it.p }, t.protein),
+        Macro("Carbs", R.drawable.i_wheat, Amber, eaten.sumOf { it.c }, t.carbs),
+        Macro("Fat", R.drawable.i_nut, Violet, eaten.sumOf { it.f }, t.fat),
+    ).forEach { m ->
+        Column(Modifier.weight(1f).clip(CardShape).background(Surface1).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { Glyph(m.icon, m.color, 16.dp); Small(m.name) }
+            Row(verticalAlignment = Alignment.Bottom) { Big("${m.value}", 24); Small("/${m.goal}g", modifier = Modifier.padding(bottom = 4.dp)) }
+            Meter(m.value, m.goal, color = m.color)
+            Small(if (m.value <= m.goal) "${m.goal - m.value} g left" else "${m.value - m.goal} g over")
+        }
+    }
+}
+
+private class Macro(val name: String, val icon: Int, val color: Color, val value: Int, val goal: Int)
+
+/** Scrollable run of recent days, newest at the right; a red dot marks an earned slide. */
+@Composable
+fun DateStrip(s: Store, selected: LocalDate, select: (LocalDate) -> Unit) {
+    val today = s.today.value
+    LazyRow(Modifier.fillMaxWidth(), reverseLayout = true, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(60) { back ->
+            val day = today.minusDays(back.toLong())
+            val on = day == selected
+            Column(
+                Modifier.width(44.dp).clip(RoundedCornerShape(16.dp)).background(if (on) Bone else Surface1)
+                    .selectable(selected = on, role = Role.Tab) { select(day) }.padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Small(day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault()), if (on) Color.Black else Muted)
+                Big("${day.dayOfMonth}", 18, if (on) Color.Black else Bone)
+                Box(Modifier.size(6.dp).clip(CircleShape).background(if (s["slide:$day"] != null) Blood else Color.Transparent))
+            }
+        }
     }
 }
 
@@ -126,7 +205,7 @@ fun Header(title: String, subtitle: String? = null, back: (() -> Unit)? = null, 
         if (back != null) IconBtn(R.drawable.i_chevron_left, "Back", onClick = back)
         Column(Modifier.weight(1f)) {
             if (subtitle != null) Small(subtitle)
-            Big(title, 36)
+            Big(title, 32)
         }
         trailing()
     }
@@ -134,7 +213,7 @@ fun Header(title: String, subtitle: String? = null, back: (() -> Unit)? = null, 
 @Composable
 fun Section(title: String, trailing: String = "") =
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-        Big(title, 24); Small(trailing)
+        Big(title, 20); Small(trailing)
     }
 
 /** One line in a list: leading content, title, detail, trailing content. */

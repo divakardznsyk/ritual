@@ -25,6 +25,13 @@ data class Food(val name: String, val kcal: Int, val p: Int, val c: Int, val f: 
 /** The meal a new entry most likely belongs to at this hour. */
 fun mealAt(hour: Int) = when (hour) { in 4..10 -> "Breakfast"; in 11..15 -> "Lunch"; in 19..23 -> "Dinner"; else -> "Snacks" }
 
+/** A packet's per-100 g label values scaled to what was eaten. Null if the numbers are unusable. */
+fun portion(name: String, grams: Int, kcal: Double, p: Double, c: Double, f: Double): Food? {
+    if (grams !in 1..2000 || kcal.isNaN() || kcal !in 0.0..950.0) return null
+    fun at(v: Double) = if (v.isNaN()) 0 else (v.coerceIn(0.0, 950.0) * grams / 100).roundToInt()
+    return Food(clean("${clean(name).take(30)}, $grams g"), at(kcal), at(p), at(c), at(f))
+}
+
 fun clean(s: String) = s.replace(Regex("[|\n\r]"), " ").trim().take(40)
 fun lines(s: String?) = s?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
 fun foods(s: String?) = lines(s).mapNotNull { l ->

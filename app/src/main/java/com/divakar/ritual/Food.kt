@@ -1,6 +1,8 @@
 package com.divakar.ritual
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -17,6 +19,40 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+private fun foodIcon(name: String): Int {
+    val n = name.lowercase()
+    fun has(vararg w: String) = w.any { it in n }
+    return when {
+        has("egg", "omelette") -> R.drawable.i_egg
+        has("milk", "curd", "lassi", "paneer") -> R.drawable.i_milk
+        has("tea", "coffee", "shake", "juice") -> R.drawable.i_cup_soda
+        has("chicken", "fish", "mutton") -> R.drawable.i_drumstick
+        has("banana", "apple", "orange", "date", "salad", "fruit") -> R.drawable.i_apple
+        has("peanut", "almond", "chana, ") -> R.drawable.i_nut
+        has("roti", "chapati", "paratha", "bhakri", "bread", "muesli", "oats") -> R.drawable.i_wheat
+        has("dal", "rice", "sambar", "khichdi", "curry", "usal", "maggi", "sabzi") -> R.drawable.i_soup
+        else -> R.drawable.i_utensils
+    }
+}
+
+@Composable
+private fun FoodRow(food: Food, count: Int, onClick: () -> Unit, trailing: @Composable () -> Unit) = Row(
+    Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Surface2), contentAlignment = Alignment.Center) { Glyph(foodIcon(food.name), Bone, 22.dp) }
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Body(food.name + if (count > 1) "  × $count" else "")
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("P ${food.p * count}", "C ${food.c * count}", "F ${food.f * count}").forEach {
+                Small(it, modifier = Modifier.clip(CircleShape).background(Surface2).padding(horizontal = 8.dp))
+            }
+        }
+    }
+    Column(horizontalAlignment = Alignment.End) { Big("${food.kcal * count}", 18); Small("kcal") }
+    trailing()
+}
+
 private fun Food.mealOrDefault() = meal.ifEmpty { "Snacks" }
 private fun Store.addFood(date: LocalDate, food: Food) = add("food:$date", food.line())
 private fun Store.removeFood(date: LocalDate, food: Food) {
@@ -26,47 +62,41 @@ private fun Store.removeFood(date: LocalDate, food: Food) {
 }
 
 @Composable
-fun Diary(s: Store, date: LocalDate, move: (Int) -> Unit, open: (String) -> Unit) {
+fun FoodScreen(s: Store, date: LocalDate, select: (LocalDate) -> Unit, open: (String) -> Unit) {
     val eaten = foods(s["food:$date"])
     val t = s.targets
     var editing by remember { mutableStateOf<Food?>(null) }
     var saving by remember { mutableStateOf<List<Food>?>(null) }
-    val title = when (date) { s.today.value -> "Today"; s.today.value.minusDays(1) -> "Yesterday"; else -> date.format(DateTimeFormatter.ofPattern("d MMM")) }
 
-    Header("Diary", title) {
-        IconBtn(R.drawable.i_chevron_left, "Previous day") { move(1) }
-        if (date < s.today.value) IconBtn(R.drawable.i_chevron_right, "Next day") { move(-1) }
-    }
+    Header("Food", date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")))
+    DateStrip(s, date, select)
     val kcal = eaten.sumOf { it.kcal }
     Panel {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column { Big("${t.kcal}", 28); Small("Goal") }
-            Big("−", 28, Muted)
-            Column { Big("$kcal", 28); Small("Food") }
-            Big("=", 28, Muted)
-            Column(horizontalAlignment = Alignment.End) { Big("${t.kcal - kcal}", 28, Blood); Small("Left") }
+        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Small("Calories eaten"); Dots(kcal); Small("of ${t.kcal}")
+            }
+            Gauge(kcal, t.kcal, 112.dp) { Big("${kotlin.math.abs(t.kcal - kcal)}", 24); Small(if (kcal <= t.kcal) "left" else "over") }
         }
-        Meter(kcal, t.kcal)
-        Small("Protein ${eaten.sumOf { it.p }} g · Carbs ${eaten.sumOf { it.c }} g · Fat ${eaten.sumOf { it.f }} g")
     }
+    Macros(eaten, t)
 
     MEALS.forEach { meal ->
         val list = eaten.filter { it.mealOrDefault() == meal }
-        Panel {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                Big(meal, 24); Big("${list.sumOf { it.kcal }}", 24, if (list.isEmpty()) Muted else Bone)
-            }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column { Big(meal, 20); Small(if (list.isEmpty()) "Nothing yet" else "${list.sumOf { it.kcal }} kcal") }
+            IconBtn(R.drawable.i_plus, "Add to $meal") { open("add:$meal") }
+        }
+        if (list.isNotEmpty()) Panel {
             list.groupBy { it }.forEach { (food, all) ->
-                Item(food.name, (if (all.size > 1) "× ${all.size} · " else "") + "${food.p * all.size} g protein", onClick = { editing = food }, trailing = { Body("${food.kcal * all.size}") })
-                HorizontalDivider(color = Surface2)
+                FoodRow(food, all.size, { editing = food }) {
+                    IconBtn(R.drawable.i_x, "Delete ${food.name}", fill = Color.Transparent) { repeat(all.size) { s.removeFood(date, food) } }
+                }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton({ open("add:$meal") }) { Text("+ Add food", color = Blood) }
-                if (list.size > 1) TextButton({ saving = list }) { Text("Save as meal", color = Muted) }
-            }
+            if (list.size > 1) TextButton({ saving = list }) { Text("Save as meal", color = Muted) }
         }
     }
-    Small("Mess and home food values are estimates")
+    Small("Food values are estimates")
 
     editing?.let { food ->
         val count = foods(s["food:$date"]).count { it == food }
@@ -115,6 +145,7 @@ fun AddFood(s: Store, date: LocalDate, initial: String, close: () -> Unit) {
             ) { Text(m, color = if (on) Color.White else Muted, fontSize = 13.sp, maxLines = 1) }
         }
     }
+    Scanners(s) { found -> found.forEach(::log) }
     OutlinedTextField(
         query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, shape = CircleShape,
         placeholder = { Text("Search food", color = Muted) },

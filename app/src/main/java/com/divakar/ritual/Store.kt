@@ -40,14 +40,15 @@ class Store(context: Context) {
         if (ok != (this["slide:$d"] != null)) this["slide:$d"] = if (ok) "1" else null
     }
 
-    fun export(): String = JSONObject(map.toMap() as Map<*, *>).toString(2)
+    fun export(): String = JSONObject(map.filterKeys { it != "geminiKey" } as Map<*, *>).toString(2)
 
     /** Replaces all data, only after the whole file has parsed as a Ritual backup. */
     fun import(text: String): Boolean = runCatching {
         val json = JSONObject(text)
         val data = json.keys().asSequence().associateWith { json.get(it) as String }
         require("start" in data)
-        prefs.edit().clear().also { e -> data.forEach { (k, v) -> e.putString(k, v) } }.apply()
-        map.clear(); map.putAll(data)
+        val all = data + listOfNotNull(this["geminiKey"]?.let { "geminiKey" to it })
+        prefs.edit().clear().also { e -> all.forEach { (k, v) -> e.putString(k, v) } }.apply()
+        map.clear(); map.putAll(all)
     }.isSuccess
 }

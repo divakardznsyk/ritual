@@ -116,11 +116,13 @@ fun Progress(s: Store) {
     Panel {
         val chevron: @Composable () -> Unit = { Glyph(R.drawable.i_chevron_right, Muted) }
         Item("Daily targets", "${s.targets.kcal} kcal · ${s.targets.protein} g protein · ${s.waterGoal} ml · ${s.stepGoal} steps", { dialog = "targets" }, trailing = chevron)
+        Item("Photo scan key", if (s["geminiKey"] == null) "Not set up" else "Saved on this phone", { dialog = "key" }, trailing = chevron)
         Item("Save backup", "Export your data to a file", { save.launch("ritual-$d.json") }, trailing = chevron)
         Item("Restore backup", "Replace all data from a file", { dialog = "restore" }, trailing = chevron)
     }
     Small("Aim to gain 0.15–0.25 kg a week. If weight is flat for 2–3 weeks, add 150–200 kcal")
     if (message.isNotEmpty()) Small(message, Bone)
+    if (dialog == "key") KeyDialog(s) { dialog = "" }
     if (dialog == "restore") Ask("Replace all data?", emptyList(), onClose = { dialog = "" }) { load.launch(arrayOf("*/*")); true }
 
     if (dialog == "targets") {
