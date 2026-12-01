@@ -31,17 +31,27 @@ def launch():
 def shot(name):
     open(f"shots/{name}.png", "wb").write(adb("exec-out", "screencap", "-p"))
 
-def tap(text):
+def find(text):
     adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
     xml = adb("exec-out", "cat", "/sdcard/ui.xml").decode()
     for node in re.findall(r"<node [^>]*>", xml):
         if f'text="{text}"' in node or f'content-desc="{text}"' in node:
-            x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+            return map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+
+def tap(text):
+    for attempt in range(4):  # scrolls down to reach things below the fold
+        box = find(text)
+        if box:
+            x1, y1, x2, y2 = box
             adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(2.5); return True
+        if attempt < 3: scroll()
     print("not found:", text); return False
 
 def scroll():
     adb("shell", "input", "swipe", "500", "1800", "500", "600", "500"); time.sleep(2)
+
+def up():
+    adb("shell", "input", "swipe", "500", "700", "500", "2000", "200"); time.sleep(2)
 
 os.makedirs("shots", exist_ok=True)
 release = len(sys.argv) > 2  # second argument: smoke-test a release APK, which can't be seeded
@@ -55,5 +65,6 @@ for line in open(sys.argv[1]).read().split("\n"):
     if cmd == "tap": tap(arg)
     elif cmd == "shot": shot(arg)
     elif cmd == "scroll": scroll()
+    elif cmd == "up": up()
     elif cmd == "back": adb("shell", "input", "keyevent", "4"); time.sleep(1.5)
 open("shots/logcat-release.txt" if release else "shots/logcat.txt", "wb").write(adb("logcat", "-d", "-s", "AndroidRuntime:E"))

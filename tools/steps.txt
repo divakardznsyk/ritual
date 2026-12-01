@@ -4,11 +4,12 @@ shot 02-today-more
 tap Add to-do
 shot 03-todo
 back
-back
 tap Quests
 shot 10-mine
 scroll
 shot 11-mine-more
+up
+up
 tap Explore
 shot 12-explore
 tap Growth

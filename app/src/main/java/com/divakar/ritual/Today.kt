@@ -61,6 +61,31 @@ fun Today(s: Store, go: (String) -> Unit) {
     }
 
     Panel {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Glyph(R.drawable.i_droplet, Blood)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Body("%.2f of %.1f L water".format(water / 1000f, s.waterGoal / 1000f))
+                Meter(water, s.waterGoal)
+            }
+            IconBtn(R.drawable.i_minus, "Remove 250 ml") { s["water:$d"] = maxOf(0, water - 250).toString(); s.checkSlide() }
+            IconBtn(R.drawable.i_plus, "Add 250 ml", fill = Blood) { s["water:$d"] = (water + 250).toString(); s.checkSlide() }
+        }
+    }
+
+    val planned = day?.second?.sumOf { plannedSets(it, s.start, d) } ?: 0
+    Panel(onClick = { go("Workout") }, color = Blood) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Glyph(R.drawable.i_dumbbell, Color.White, 32.dp)
+            Column(Modifier.weight(1f)) {
+                Big(day?.first ?: "Rest day", 20, Color.White)
+                Small(if (day == null) "Walk, eat, sleep" else "${s.list("sets:$d").size} of $planned sets", Color.White)
+            }
+            Glyph(R.drawable.i_chevron_right, Color.White)
+        }
+    }
+
+    // The checklist grows with new habits, so it sits below the things that never move
+    Panel {
         Column {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Big("Checklist", 18)
@@ -84,30 +109,6 @@ fun Today(s: Store, go: (String) -> Unit) {
             val quest = questOf(d)
             Check(quest, s.did("Q", quest), "Side quest", { s.setDid("Q", quest, !s.did("Q", quest)) }) { Small("+200") }
             if (editing || s.tasks.isEmpty()) Pill("Add habit", Modifier.fillMaxWidth()) { dialog = "task" }
-        }
-    }
-
-    Panel {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Glyph(R.drawable.i_droplet, Blood)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Body("%.2f of %.1f L water".format(water / 1000f, s.waterGoal / 1000f))
-                Meter(water, s.waterGoal)
-            }
-            IconBtn(R.drawable.i_minus, "Remove 250 ml") { s["water:$d"] = maxOf(0, water - 250).toString(); s.checkSlide() }
-            IconBtn(R.drawable.i_plus, "Add 250 ml", fill = Blood) { s["water:$d"] = (water + 250).toString(); s.checkSlide() }
-        }
-    }
-
-    val planned = day?.second?.sumOf { plannedSets(it, s.start, d) } ?: 0
-    Panel(onClick = { go("Workout") }, color = Blood) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Glyph(R.drawable.i_dumbbell, Color.White, 32.dp)
-            Column(Modifier.weight(1f)) {
-                Big(day?.first ?: "Rest day", 20, Color.White)
-                Small(if (day == null) "Walk, eat, sleep" else "${s.list("sets:$d").size} of $planned sets", Color.White)
-            }
-            Glyph(R.drawable.i_chevron_right, Color.White)
         }
     }
 
