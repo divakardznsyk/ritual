@@ -10,6 +10,10 @@ def seed():
          "equip": "db,bench,incline,cable,latpd,row,legpress", f"water:{day(0)}": "1250", f"steps:{day(0)}": "5230",
          f"done:{day(0)}": "Creatine, 3–5 g",
          f"food:{day(0)}": "Muesli, 50 g|190|5|33|4|Breakfast\nMilk, 250 ml|160|8|12|8|Breakfast\nEgg, 1 boiled|72|6|0|5|Breakfast\nEgg, 1 boiled|72|6|0|5|Breakfast\nRoti, 1|110|3|20|2|Lunch\nDal, 1 katori|150|8|20|4|Lunch\nRice, 1 katori|195|4|43|0|Lunch"}
+    d.update({"quiz": "55,60,50,45", "committed": day(20), "tone": "Off",
+              "pledges": f"H|Read 10 pages|{day(8)}|0\nV|Doomscrolling|{day(12)}|0\nB|Sketching|{day(5)}|0\nC|21-day reader|{day(3)}|0\nH|Make your bed|{day(9)}|1",
+              "tasks": "Creatine, 3–5 g\nStretch, 5 min\nSleep 7 hours or more\nRead 10 pages",
+              f"journal:{day(1)}": "Good session, ate well", f"did:{day(1)}": "Q|Take the stairs all day\nC|21-day reader", f"sleep:{day(1)}": "440"})
     for i, kg in enumerate([49.2, 49.4, 49.3, 49.7, 49.9, 50.0]):
         d[f"bw:{day((5 - i) * 4)}"] = str(kg)
     for n in (1, 2, 4, 5, 8, 9, 11, 12): d[f"slide:{day(n)}"] = "1"

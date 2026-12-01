@@ -1,5 +1,6 @@
 package com.divakar.ritual
 
+import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -20,12 +21,15 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun Progress(s: Store) {
+fun ProgressSections(s: Store, open: (String) -> Unit) {
     val d = s.today.value
     val context = LocalContext.current
     val exercises = rememberExercises()
     var dialog by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
+    val allow = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) message = "Notifications are blocked. Allow them for Ritual in your phone's settings"
+    }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) message = runCatching {
             context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(s.export().toByteArray()) }
@@ -39,7 +43,7 @@ fun Progress(s: Store) {
         }
     }
 
-    Header("Progress")
+    Section("Body and gym")
     val week = List(7) { d.minusDays(6L - it) }
     val kcals = week.map { day -> foods(s["food:$day"]).sumOf { it.kcal } }
     val logged = kcals.filter { it > 0 }
@@ -115,13 +119,35 @@ fun Progress(s: Store) {
     Section("Settings")
     Panel {
         val chevron: @Composable () -> Unit = { Glyph(R.drawable.i_chevron_right, Muted) }
+        val level = s["difficulty"] ?: "Medium"
+        val penalties = if (s["penalties"] != "0") "On" else "Off"
+        val tone = s["tone"] ?: "Off"
         Item("Daily targets", "${s.targets.kcal} kcal · ${s.targets.protein} g protein · ${s.waterGoal} ml · ${s.stepGoal} steps", { dialog = "targets" }, trailing = chevron)
+        Item("Difficulty", "$level · sets how much a missed day costs", { dialog = "difficulty" }, trailing = chevron)
+        Item("XP penalties", "$penalties · broken streaks and slips take XP", { dialog = "penalties" }, trailing = chevron)
+        Item("Reminders", if (tone == "Off") "Off" else "$tone · ${s.int("amHour", 8)}:00 and ${s.int("pmHour", 20)}:00", { dialog = "tone" }, trailing = chevron)
+        if (tone != "Off") Item("Reminder times", "Morning and evening hour", { dialog = "hours" }, trailing = chevron)
+        Item("Theme", THEMES[s.int("theme", 0).coerceIn(THEMES.indices)].first, { dialog = "theme" }, trailing = chevron)
+        Item("Retake the start quiz", "New plan and starting stats", { open("quiz") }, trailing = chevron)
         Item("Photo scan key", if (s["geminiKey"] == null) "Not set up" else "Saved on this phone", { dialog = "key" }, trailing = chevron)
-        Item("Save backup", "Export your data to a file", { save.launch("ritual-$d.json") }, trailing = chevron)
+        Item("Save backup", "Export your data to a file. Journal photos aren't included", { save.launch("ritual-$d.json") }, trailing = chevron)
         Item("Restore backup", "Replace all data from a file", { dialog = "restore" }, trailing = chevron)
     }
     Small("Aim to gain 0.15–0.25 kg a week. If weight is flat for 2–3 weeks, add 150–200 kcal")
     if (message.isNotEmpty()) Small(message, Bone)
+    if (dialog == "difficulty") Choose("Difficulty", listOf("Easy", "Medium", "Hard"), s["difficulty"] ?: "Medium", { dialog = "" }) { s["difficulty"] = it }
+    if (dialog == "penalties") Choose("XP penalties", listOf("On", "Off"), if (s["penalties"] != "0") "On" else "Off", { dialog = "" }) { s["penalties"] = if (it == "On") "1" else "0" }
+    if (dialog == "theme") Choose("Theme", THEMES.map { it.first }, THEMES[s.int("theme", 0).coerceIn(THEMES.indices)].first, { dialog = "" }) { picked ->
+        s["theme"] = THEMES.indexOfFirst { it.first == picked }.toString(); s.applyTheme()
+    }
+    if (dialog == "tone") Choose("Reminders", listOf("Positive", "Stoic", "Harsh", "Off"), s["tone"] ?: "Off", { if (dialog == "tone") dialog = "" }) {
+        s["tone"] = it; schedule(context)
+        if (it != "Off") allow.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    if (dialog == "hours") Ask("Reminder hours, 0 to 23", listOf("Morning" to "${s.int("amHour", 8)}", "Evening" to "${s.int("pmHour", 20)}"), setOf(0, 1), { dialog = "" }) {
+        val n = it.map { v -> v.toIntOrNull() ?: -1 }
+        if (n.all { h -> h in 0..23 }) { s["amHour"] = n[0].toString(); s["pmHour"] = n[1].toString(); schedule(context); true } else false
+    }
     if (dialog == "key") KeyDialog(s) { dialog = "" }
     if (dialog == "restore") Ask("Replace all data?", emptyList(), onClose = { dialog = "" }) { load.launch(arrayOf("*/*")); true }
 
@@ -143,7 +169,7 @@ private fun RowScope.Stat(label: String, value: String, detail: String) = Panel(
 }
 
 @Composable
-private fun Line(values: List<Float>) = Canvas(Modifier.fillMaxWidth().height(120.dp).padding(vertical = 8.dp)) {
+fun Line(values: List<Float>) = Canvas(Modifier.fillMaxWidth().height(120.dp).padding(vertical = 8.dp)) {
     val min = values.min()
     val span = (values.max() - min).coerceAtLeast(1f)
     val points = values.mapIndexed { i, v -> Offset(i * size.width / (values.size - 1), size.height * (1 - (v - min) / span)) }

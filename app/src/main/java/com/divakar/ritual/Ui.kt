@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
@@ -53,7 +54,9 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 // One accent, one grey family. Cards 24dp, actions are pills. Amber and violet only tell macros apart.
-val Blood = Color(0xFFE0362C)
+val THEMES = listOf("Crimson" to Color(0xFFE0362C), "Forest" to Color(0xFF2E8B57), "Ocean" to Color(0xFF2F72E0), "Rose" to Color(0xFFD63F7A), "Violet" to Color(0xFF7C55DE))
+/** The accent. It keeps its first name; the theme setting changes what it holds. */
+var Blood: Color by mutableStateOf(THEMES[0].second)
 val Amber = Color(0xFFF0A92E)
 val Violet = Color(0xFF9B7BFF)
 val Bone = Color(0xFFF2F0EE)
@@ -253,7 +256,7 @@ fun Ruler(value: Float, onChange: (Float) -> Unit, range: ClosedFloatingPointRan
     }
 }
 
-private val photos = object : LruCache<String, ImageBitmap>(24 * 1024) {
+val photos = object : LruCache<String, ImageBitmap>(24 * 1024) {
     override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4 / 1024
 }
 
@@ -300,4 +303,48 @@ fun Slide(filled: Boolean, today: Boolean, modifier: Modifier = Modifier) = Canv
         drawCircle(Blood, size.width * 0.28f, c)
         drawCircle(Color.White.copy(alpha = 0.25f), size.width * 0.07f, c + Offset(-size.width * 0.1f, -size.width * 0.1f))
     }
+}
+
+@Composable
+fun Segments(options: List<String>, selected: String, select: (String) -> Unit) =
+    Row(Modifier.fillMaxWidth().clip(CircleShape).background(Surface1)) {
+        options.forEach { option ->
+            val on = option == selected
+            Box(
+                Modifier.weight(1f).height(48.dp).clip(CircleShape).background(if (on) Blood else Surface1)
+                    .selectable(selected = on, role = Role.Tab) { select(option) },
+                contentAlignment = Alignment.Center,
+            ) { Text(option, color = if (on) Color.White else Muted, fontFamily = Sans, fontSize = 13.sp, maxLines = 1) }
+        }
+    }
+
+/** A short list to pick one thing from. */
+@Composable
+fun Choose(title: String, options: List<String>, selected: String, onClose: () -> Unit, onPick: (String) -> Unit) = AlertDialog(
+    onDismissRequest = onClose, containerColor = Surface1, title = { Big(title, 22) },
+    text = {
+        Column {
+            options.forEach { option ->
+                val on = option == selected
+                Row(
+                    Modifier.fillMaxWidth().height(48.dp).selectable(selected = on, role = Role.RadioButton) { onPick(option); onClose() },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+                ) { Body(option); if (on) Glyph(R.drawable.i_check, Blood, 20.dp) }
+            }
+        }
+    },
+    confirmButton = { TextButton(onClose) { Text("Close", color = Muted) } },
+)
+
+/** A ticked or open circle with a title: the one checklist row used everywhere. */
+@Composable
+fun Check(title: String, on: Boolean, detail: String? = null, toggle: () -> Unit, trailing: @Composable () -> Unit = {}) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Checkbox) { toggle() },
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    Box(Modifier.size(28.dp).clip(CircleShape).background(if (on) Blood else Surface2), contentAlignment = Alignment.Center) {
+        if (on) Glyph(R.drawable.i_check, Color.White, 18.dp)
+    }
+    Column(Modifier.weight(1f)) { Body(title); if (detail != null) Small(detail) }
+    trailing()
 }

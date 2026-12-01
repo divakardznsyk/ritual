@@ -41,7 +41,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(darkColorScheme(primary = Blood, onPrimary = Color.White, background = Color.Black, surface = Color.Black, onSurface = Bone)) {
                 Surface(Modifier.fillMaxSize(), color = Color.Black) {
-                    if (store["start"] == null) Onboarding(store) else Home(store)
+                    if (store["start"] == null) Onboarding(store)
+                    else if (store["quiz"] == null) Quiz(store) {}
+                    else Home(store)
                 }
             }
         }
@@ -51,6 +53,9 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         val now = LocalDate.now()
         store.today.value = now
+        store.resumes.intValue++
+        store.settle()
+        schedule(this)
         readSteps(this) { store["steps:$now"] = it.toString() }
     }
 }
@@ -61,14 +66,20 @@ private fun Page(modifier: Modifier = Modifier, content: @Composable ColumnScope
     verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
 )
 
-/** `over` is a full-screen layer above the tabs: "add:<meal>", "ex:<day>:<slot>" or "machines". */
+/**
+ * `over` is a full-screen layer above the tabs: a name, or "name:argument" such as "add:Lunch",
+ * "ex:<day>:<slot>", "tool:Focus" or "journal:<date>".
+ */
 @Composable
 private fun Home(s: Store) {
     var tab by rememberSaveable { mutableStateOf("Today") }
     var over by rememberSaveable { mutableStateOf("") }
     var daysBack by rememberSaveable { mutableIntStateOf(0) }
+    var section by rememberSaveable { mutableStateOf("Mine") }
     val date = s.today.value.minusDays(daysBack.toLong())
-    BackHandler(over != "" || tab != "Today") { if (over != "") over = "" else tab = "Today" }
+    val back = { over = if (over.startsWith("session:")) "journal:${s.today.value}" else "" }
+    BackHandler(over != "" || tab != "Today") { if (over != "") back() else tab = "Today" }
+    if (over == "quiz") return Quiz(s) { over = "" }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         AnimatedContent(
             over.ifEmpty { tab }, Modifier.weight(1f).fillMaxWidth(),
@@ -76,24 +87,38 @@ private fun Home(s: Store) {
         ) { page ->
             Page(Modifier.fillMaxSize()) {
                 val open: (String) -> Unit = { over = it }
-                when {
-                    page == "machines" -> { Header("My gym", back = { over = "" }); Machines(s) }
-                    page.startsWith("add:") -> AddFood(s, date, page.substringAfter(':')) { over = "" }
-                    page.startsWith("ex:") -> ExerciseScreen(s, DayOfWeek.valueOf(page.split(':')[1]), page.split(':')[2], open) { over = "" }
-                    page == "Today" -> Today(s) { daysBack = 0; tab = it }
-                    page == "Food" -> FoodScreen(s, date, { daysBack = ChronoUnit.DAYS.between(it, s.today.value).toInt() }, open)
-                    page == "Workout" -> Workout(s, open)
-                    else -> Progress(s)
+                val name = page.substringBefore(':')
+                val argument = page.substringAfter(':', "")
+                when (name) {
+                    "machines" -> { Header("My gym", back = back); Machines(s) }
+                    "add" -> AddFood(s, date, argument, back)
+                    "ex" -> ExerciseScreen(s, DayOfWeek.valueOf(argument.substringBefore(':')), argument.substringAfter(':'), open, back)
+                    "tool" -> ToolScreen(s, argument, back)
+                    "panic" -> PanicScreen(s, argument, back)
+                    "challenge" -> ChallengeScreen(s, argument, back)
+                    "challenges" -> { Header("Challenges", back = back); ChallengeList(s, open) }
+                    "read" -> ReadScreen(s, argument, back)
+                    "journal" -> JournalScreen(s, LocalDate.parse(argument), open, back)
+                    "session" -> SessionScreen(s, argument, back)
+                    "days" -> Days(s, open, back)
+                    "awards" -> AwardsScreen(s, back)
+                    "walls" -> Wallpapers(s, back)
+                    "Today" -> Today(s) { daysBack = 0; tab = it }
+                    "Food" -> FoodScreen(s, date, { daysBack = ChronoUnit.DAYS.between(it, s.today.value).toInt() }, open)
+                    "Workout" -> Workout(s, open)
+                    "Quests" -> Quests(s, section, { section = it }, open)
+                    "Me" -> Me(s, open)
                 }
             }
         }
         RestTimer()
-        if (over == "") Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (over == "") Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.weight(1f).clip(CircleShape).background(Surface2).padding(4.dp)) {
                 NavItem("Today", R.drawable.i_house, tab) { tab = it }
                 NavItem("Food", R.drawable.i_utensils, tab) { tab = it; daysBack = 0 }
                 NavItem("Workout", R.drawable.i_dumbbell, tab) { tab = it }
-                NavItem("Progress", R.drawable.i_chart_line, tab) { tab = it }
+                NavItem("Quests", R.drawable.i_compass, tab) { tab = it }
+                NavItem("Me", R.drawable.i_user, tab) { tab = it }
             }
             IconBtn(R.drawable.i_plus, "Log food", Modifier.size(64.dp), Blood) {
                 if (tab != "Food") daysBack = 0
@@ -133,7 +158,7 @@ private fun Onboarding(s: Store) {
                     Body("kcal a day for a lean bulk")
                     Small("${t.protein} g protein · ${t.carbs} g carbs · ${t.fat} g fat\n5 training days, Monday to Friday. Change them in Workout\n2 sets per exercise for the first 2 weeks\nEstimates for a male, moderately active")
                     val bmi = kg / (cm / 100 * cm / 100)
-                    if (bmi >= 23) Small("At your size a bulk may not suit you. Edit the calories in Progress", Bone)
+                    if (bmi >= 23) Small("At your size a bulk may not suit you. Edit the calories in Me", Bone)
                 }
             }
         } }

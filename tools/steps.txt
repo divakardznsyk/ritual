@@ -1,38 +1,70 @@
 shot 01-today
 scroll
 shot 02-today-more
+tap Add to-do
+shot 03-todo
+back
+back
+tap Quests
+shot 10-mine
+scroll
+shot 11-mine-more
+tap Explore
+shot 12-explore
+tap Growth
+shot 13-growth
+tap 75-day grind
+shot 14-challenge
+back
+tap Start smaller than feels useful
+shot 15-lesson
+back
+tap Tools
+shot 16-tools
+tap Focus
+tap Start focusing
+shot 17-focus
+tap Give up
+back
+tap Tools
+tap Sleep
+shot 18-sleep
+back
+tap Me
+shot 20-me
+scroll
+shot 21-me-more
+scroll
+shot 22-me-progress
+scroll
+scroll
+scroll
+shot 23-me-settings
+tap Today
+tap Me
+tap Journal
+shot 24-journal
+tap Evening review
+shot 25-session
+back
+back
+tap Me
+tap Days
+shot 26-days
+back
+tap Me
+tap Achievements
+shot 27-awards
+back
+tap Me
+tap Wallpapers
+shot 28-walls
+back
 tap Food
-shot 03-food
-scroll
-shot 04-food-more
-tap Log food
-shot 05-add-food
-shot 05b-add-food
-tap Photo estimate
-shot 05c-key
-tap Cancel
-tap Scan barcode
-shot 05e-barcode
-tap Done
+shot 30-food
 tap Workout
-tap Change gym days
-shot 05d-days
-tap Cancel
 tap Mon
-shot 06-workout
-scroll
-shot 07-workout-more
+shot 31-workout
 tap Incline Dumbbell Press
-shot 08-exercise
 tap Log set 1
-shot 09-set-logged
-back
-tap My gym's machines
-shot 10-machines
-back
-tap Progress
-shot 11-progress
-scroll
-shot 12-progress-more
-scroll
-shot 13-progress-end
+shot 32-set-logged

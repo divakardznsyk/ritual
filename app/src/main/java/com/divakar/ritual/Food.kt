@@ -136,16 +136,7 @@ fun AddFood(s: Store, date: LocalDate, initial: String, close: () -> Unit) {
     Header("Add food", if (date == s.today.value) "${entries.sumOf { it.kcal }} kcal in $meal" else "$date", close) {
         Pill("Done", primary = true, onClick = close)
     }
-    Row(Modifier.fillMaxWidth().clip(CircleShape).background(Surface1)) {
-        MEALS.forEach { m ->
-            val on = m == meal
-            Box(
-                Modifier.weight(1f).height(48.dp).clip(CircleShape).background(if (on) Blood else Surface1)
-                    .selectable(selected = on, role = Role.Tab) { meal = m },
-                contentAlignment = Alignment.Center,
-            ) { Text(m, color = if (on) Color.White else Muted, fontSize = 13.sp, maxLines = 1) }
-        }
-    }
+    Segments(MEALS, meal) { meal = it }
     Scanners(s) { found -> found.forEach(::log) }
     OutlinedTextField(
         query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, shape = CircleShape,

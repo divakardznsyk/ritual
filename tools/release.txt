@@ -3,14 +3,43 @@ tap Next
 tap Next
 tap Next
 tap Start
-shot r1-today
-tap Workout
-shot r2-workout
-tap Progress
-shot r3-progress
+shot r1-quiz
+tap Build muscle
+tap Mostly sitting
+tap Less than 6 hours
+tap Easily pulled away
+tap It builds up
+tap Rarely, but I'd like to
+tap Some
+tap Often start over
+tap Doomscrolling
+tap 20 minutes
+tap No reminders
+tap Medium
+shot r2-result
+tap Commit to 90 days
+shot r3-today
+tap Quests
+shot r4-quests
+tap Panic button
+shot r5-panic
+back
+tap Tools
+shot r6-tools
+tap Screen time
+shot r7-screentime
+back
+tap Me
+shot r8-me
+tap Wallpapers
+shot r9-walls
+back
+tap Share my progress
+shot r10-share
+back
 tap Log food
 tap Photo estimate
-shot r4-key
+shot r11-key
 tap Cancel
 tap Scan barcode
-shot r5-barcode
+shot r12-barcode

@@ -105,7 +105,7 @@ private fun estimate(context: Context, file: File, key: String): List<Food> {
     when (status) {
         200 -> {}
         0 -> throw ScanError("No reply from Google. Check your internet and try again")
-        400, 401, 403 -> throw ScanError("Google rejected the request. Check the key in Progress, then Photo scan key")
+        400, 401, 403 -> throw ScanError("Google rejected the request. Check the key in Me, then Photo scan key")
         429 -> throw ScanError("Free limit reached. Try again later")
         else -> throw ScanError("Google is busy right now (error $status). Try again in a minute")
     }
