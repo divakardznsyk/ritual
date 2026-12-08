@@ -1,9 +1,6 @@
 shot 01-today
 scroll
 shot 02-today-more
-tap Add to-do
-shot 03-todo
-back
 tap Workout
 shot 10-workout
 scroll
@@ -12,12 +9,16 @@ up
 tap Change gym days
 shot 12-gym-days
 tap Cancel
+tap Mon
+shot 12b-push
+scroll
+shot 12c-push-more
+up
 tap Leverage Incline Chest Press
 shot 13-exercise
 tap Log set 1
 shot 14-set-logged
 back
-tap Pull
 tap My gym's machines
 shot 15-machines
 scroll
