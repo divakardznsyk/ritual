@@ -42,11 +42,11 @@ fun Me(s: Store, open: (String) -> Unit) {
     val today = s.today.value
     val score = s.score.value
     val (streak, best) = streaks(slideDays(s), today)
-    val day = ChronoUnit.DAYS.between(s["committed"]?.let(LocalDate::parse) ?: s.start, today) + 1
+    val day = ChronoUnit.DAYS.between(s.start, today) + 1
     val accent = Blood.toArgb()
     var message by remember { mutableStateOf("") }
 
-    Header("Me", if (day <= 90) "Day $day of 90" else "Day $day, past your first 90") {
+    Header("Me", "Day $day") {
         IconBtn(R.drawable.i_share_2, "Share my progress") {
             runCatching { share(context, score, streak, accent) }.onFailure { message = "Couldn't open sharing" }
         }
@@ -59,7 +59,6 @@ fun Me(s: Store, open: (String) -> Unit) {
         Small(if (points) "${score.total} XP · $POINT_XP XP is a point" else "${score.total % LEVEL_XP} of $LEVEL_XP XP to level ${score.level + 1}")
         Small("$streak day streak · best $best · tap to switch view", Bone)
     }
-    Panel { Radar(List(4) { score.stat(it) }) }
     Panel {
         Small("Score over your last 30 logged days")
         if (score.history.size > 1) Line(score.history.takeLast(30).map { it.second.toFloat() })
@@ -78,33 +77,6 @@ fun Me(s: Store, open: (String) -> Unit) {
     ProgressSections(s, open)
 }
 
-/** Four stats, one per corner: Body up, Mind right, Soul down, Grit left. */
-@Composable
-private fun Radar(stats: List<Int>) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    val accent = Blood
-    Body("${PILLARS[0]} ${stats[0]}")
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Body("${PILLARS[3]} ${stats[3]}")
-        Canvas(Modifier.size(168.dp)) {
-            fun corner(i: Int, value: Float): Offset {
-                val r = size.minDimension / 2 * value
-                return center + listOf(Offset(0f, -r), Offset(r, 0f), Offset(0f, r), Offset(-r, 0f))[i]
-            }
-            fun shape(values: List<Float>) = Path().apply {
-                values.forEachIndexed { i, v -> corner(i, v).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) } }
-                close()
-            }
-            for (ring in 1..4) drawPath(shape(List(4) { ring / 4f }), Surface2, style = Stroke(1.dp.toPx()))
-            for (i in 0..3) drawLine(Surface2, center, corner(i, 1f), 1.dp.toPx())
-            val mine = shape(stats.map { (it / 100f).coerceAtLeast(0.04f) })
-            drawPath(mine, accent.copy(alpha = 0.35f))
-            drawPath(mine, accent, style = Stroke(2.dp.toPx()))
-        }
-        Body("${PILLARS[1]} ${stats[1]}")
-    }
-    Body("${PILLARS[2]} ${stats[2]}")
-}
-
 private fun share(context: Context, score: Score, streak: Int, accent: Int) {
     val image = Bitmap.createBitmap(1080, 1350, Bitmap.Config.ARGB_8888)
     val canvas = android.graphics.Canvas(image)
@@ -118,13 +90,8 @@ private fun share(context: Context, score: Score, streak: Int, accent: Int) {
     canvas.drawText("Ritual", 90f, 170f, paint(64f, accent, 700))
     canvas.drawText("Level ${score.level}", 90f, 420f, paint(190f, white, 700))
     canvas.drawText("%.1f points · %d day streak".format(score.total / POINT_XP.toFloat(), streak), 90f, 520f, paint(52f, grey, 500))
-    PILLARS.forEachIndexed { i, name ->
-        val y = 700f + i * 150f
-        canvas.drawText(name, 90f, y, paint(48f, white, 500))
-        canvas.drawText("${score.stat(i)}", 900f, y, paint(48f, white, 700))
-        canvas.drawRoundRect(RectF(90f, y + 28f, 990f, y + 52f), 12f, 12f, paint(1f, 0xFF252323.toInt(), 400))
-        canvas.drawRoundRect(RectF(90f, y + 28f, 90f + 9f * score.stat(i), y + 52f), 12f, 12f, paint(1f, accent, 400))
-    }
+    canvas.drawRoundRect(RectF(90f, 640f, 990f, 672f), 16f, 16f, paint(1f, 0xFF252323.toInt(), 400))
+    canvas.drawRoundRect(RectF(90f, 640f, 90f + 900f * (score.total % LEVEL_XP) / LEVEL_XP, 672f), 16f, 16f, paint(1f, accent, 400))
     val file = File(context.cacheDir, "share.png")
     file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
@@ -136,7 +103,7 @@ private fun share(context: Context, score: Score, streak: Int, accent: Int) {
 @Composable
 fun AwardsScreen(s: Store, close: () -> Unit) {
     val today = s.today.value
-    val list = awards(s.keys(""), s.score.value.level, streaks(slideDays(s), today).second, today) { s[it] }
+    val list = awards(s.keys(""), s.score.value.level, streaks(slideDays(s), today).second) { s[it] }
     Header("Achievements", "${list.count { it.done }} of ${list.size}", close)
     list.sortedByDescending { it.done }.forEach { a ->
         Panel {

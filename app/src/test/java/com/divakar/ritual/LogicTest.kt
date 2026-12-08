@@ -36,6 +36,7 @@ fun selfCheck(assets: File) {
     assertEquals(false, slideEarned(listOf("a"), emptyList(), 3000, 3000, 0, 0))
     assertEquals(true, slideEarned(listOf("a"), listOf("a"), 3000, 3000, 7, 10))
     gameCheck()
+    gymCheck()
 }
 
 fun gameCheck() {
@@ -44,41 +45,60 @@ fun gameCheck() {
         "sets:$day" to "x|10.0|10\nx|10.0|9", "water:$day" to "5000", "walked:$day" to "1", "runs:$day" to "2.0|15",
         "focus:$day" to "25", "did:$day" to "Q|a\nT|1\nT|2\nT|3\nT|4\nT|5\nT|6", "done:$day" to "Read 10 pages", "journal:$day" to " ",
     )
-    // sets 40, water capped at the goal 120, steps 150, run 100; blank journal earns nothing; to-dos capped at 5
-    assertEquals(listOf(410, 50, 200, 150), dayXp(day, 3000, 8000) { logs[it] }.toList())
+    // sets 40, water capped at the goal 120, steps 150, run 100; blank journal earns nothing; to-dos capped at 5; quests no longer pay
+    assertEquals(listOf(410, 50, 0, 150), dayXp(day, 3000, 8000) { logs[it] }.toList())
     assertEquals(listOf(day), logDays(logs.keys + "bw:$day" + "swap:incline"))
     logs["adj:$day"] = "-100"
     val score = computeScore(listOf(60, 40, 40, 40), logs.keys, 3000, 8000) { logs[it] }
-    assertEquals(1800 + 810 - 100, score.total)
-    assertEquals(2, score.level)
-    assertEquals(62, score.stat(0))
+    assertEquals(1800 + 610 - 100, score.total)
+    assertEquals(1, score.level)
+    assertEquals(2, computeScore(listOf(70, 60, 60, 60), logs.keys, 3000, 8000) { logs[it] }.level)
     assertEquals(0, computeScore(listOf(0, 0, 0, 0), listOf("adj:$day"), 3000, 8000) { if (it == "adj:$day") "-500" else null }.total)
 
     val run = (1L..3L).map { day.minusDays(it) }.toSet() + (10L..14L).map { day.minusDays(it) }
     assertEquals(3 to 5, streaks(run, day))
     assertEquals(0 to 0, streaks(emptySet(), day))
 
-    val habit = Pledge("H", "Read", day.minusDays(9))
-    val vice = Pledge("V", "Late nights", day.minusDays(9))
-    assertEquals(listOf(habit, vice.copy(paused = true)), pledges(habit.line() + "\n" + vice.copy(paused = true).line() + "\njunk"))
-    val past = mapOf("slide:${day.minusDays(1)}" to "1", "done:${day.minusDays(2)}" to "Read")
-    assertEquals(40 - 330, settleDay(day, listOf(habit, vice), 100) { past[it] })
-    assertEquals(40, settleDay(day, listOf(habit, vice), penaltyPercent("Hard", false)) { past[it] })
-    assertEquals(0, settleDay(day, listOf(habit.copy(paused = true)), 100) { null })
+    // a streak broken yesterday costs 300, scaled by difficulty, and only once the slide was earned the day before
+    val past = mapOf("slide:${day.minusDays(1)}" to "1")
+    assertEquals(-300, settleDay(day, 100) { past[it] })
+    assertEquals(-600, settleDay(day, penaltyPercent("Hard", true)) { past[it] })
+    assertEquals(0, settleDay(day, penaltyPercent("Hard", false)) { past[it] })
+    assertEquals(0, settleDay(day, 100) { null })
+    assertEquals(0, settleDay(day, 100) { past[it] ?: if (it == "slide:$day") "1" else null })
 
-    assertEquals(mapOf("a" to 30L, "b" to 5L), foreground(listOf(Triple("a/x", true, 0L), Triple("a/x", false, 30L), Triple("b/y", false, 40L), Triple("b/y", true, 45L)), 50L))
+    check(awards(logs.keys, 2, 1) { logs[it] }.first().done)
+    check(!awards(emptyList(), 1, 0) { null }.any { it.done })
+}
 
-    assertEquals(listOf(95, 100, 100, 80), startStats { 0 })
-    assertEquals(listOf(40, 45, 50, 45), startStats { 2 })
-    val plan = recommend { mapOf("vice" to 1, "time" to 0, "sleep" to 2)[it] }
-    assertEquals(listOf("H" to "Screen off 30 min before bed", "V" to "Doomscrolling"), plan)
-    // everything the quiz can recommend exists in the catalogs
-    for (goal in 0..3) for (level in 0..2) for (vice in 0..4) recommend { q -> when (q) { "goal" -> goal; "vice" -> vice; else -> level } }.forEach { (kind, name) ->
-        check(name in when (kind) { "H" -> HABITS; "V" -> VICES; else -> HOBBIES }) { name }
+fun gymCheck() {
+    // December 2026: Saturdays are the 5th, 12th, 19th and 26th, so the 2nd and 4th are closed
+    val sat = { d: Int -> java.time.LocalDate.of(2026, 12, d) }
+    assertEquals(listOf(false, true, false, true), listOf(5, 12, 19, 26).map { gymClosed(sat(it)) })
+    assertEquals(false, gymClosed(sat(12).plusDays(1)))
+    val plan = week("1,2,3,4,6").keys
+    assertEquals(java.time.DayOfWeek.SATURDAY, trainDay(plan, sat(5)))
+    assertEquals(null, trainDay(plan, sat(12)))
+    // the closed Saturday's workout moves to Sunday; an open Saturday's does not
+    assertEquals(java.time.DayOfWeek.SATURDAY, trainDay(plan, sat(13)))
+    assertEquals(null, trainDay(plan, sat(6)))
+    assertEquals(java.time.DayOfWeek.SUNDAY, trainDay(week("1,2,3,4,7").keys, sat(13)))
+    assertEquals(java.time.DayOfWeek.MONDAY, trainDay(plan, sat(14)))
+
+    // machines first: machines, then dumbbells and bars, then home versions; never changes what is available
+    val slot = SESSIONS.first { it.first == "Push" }.second.first { it.key == "incline" }
+    val gym = setOf("db", "bb", "incline", "rack", "chestm", "smith", "cable")
+    assertEquals("Incline_Dumbbell_Press", slot.pick(gym, null).id)
+    assertEquals("Smith_Machine_Incline_Bench_Press", slot.pick(gym, null, true).id)
+    assertEquals(slot.available(gym).map { it.id }.toSet(), slot.available(gym, true).map { it.id }.toSet())
+    assertEquals("Incline_Dumbbell_Press", slot.pick(gym, "Incline_Dumbbell_Press", true).id)
+    assertEquals("Incline_Push-Up", slot.pick(emptySet(), null, true).id)
+
+    // with the whole gym ticked, no exercise appears twice in one session, in either order
+    for (first in listOf(false, true)) SESSIONS.forEach { (name, slots) ->
+        val ids = slots.map { it.pick(EQUIPMENT.map { e -> e.first }.toSet(), null, first).id }
+        check(ids.size == ids.toSet().size) { "$name $ids" }
     }
-    listOf(QUESTS, HABITS, HOBBIES, VICES, LESSONS.map { it.title } + BOOKS.map { it.title }, CHALLENGES.map { it.name }).forEach {
-        assertEquals(it.size, it.toSet().size)
-        check(it.none { name -> '|' in name || ':' in name }) { it }
-    }
-    check(awards(logs.keys, 2, 1, day) { logs[it] }.first().done)
+    // the sessions are long enough to be worth the trip
+    check(SESSIONS.all { it.second.size >= 6 })
 }

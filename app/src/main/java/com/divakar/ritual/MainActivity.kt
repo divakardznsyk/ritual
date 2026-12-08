@@ -41,9 +41,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(darkColorScheme(primary = Blood, onPrimary = Color.White, background = Color.Black, surface = Color.Black, onSurface = Bone)) {
                 Surface(Modifier.fillMaxSize(), color = Color.Black) {
-                    if (store["start"] == null) Onboarding(store)
-                    else if (store["quiz"] == null) Quiz(store) {}
-                    else Home(store)
+                    if (store["start"] == null) Onboarding(store) else Home(store)
                 }
             }
         }
@@ -53,7 +51,6 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         val now = LocalDate.now()
         store.today.value = now
-        store.resumes.intValue++
         store.settle()
         schedule(this)
         readSteps(this) { store["steps:$now"] = it.toString() }
@@ -68,18 +65,16 @@ private fun Page(modifier: Modifier = Modifier, content: @Composable ColumnScope
 
 /**
  * `over` is a full-screen layer above the tabs: a name, or "name:argument" such as "add:Lunch",
- * "ex:<day>:<slot>", "tool:Focus" or "journal:<date>".
+ * "ex:<day>:<slot>" or "journal:<date>".
  */
 @Composable
 private fun Home(s: Store) {
     var tab by rememberSaveable { mutableStateOf("Today") }
     var over by rememberSaveable { mutableStateOf("") }
     var daysBack by rememberSaveable { mutableIntStateOf(0) }
-    var section by rememberSaveable { mutableStateOf("Mine") }
     val date = s.today.value.minusDays(daysBack.toLong())
-    val back = { over = if (over.startsWith("session:")) "journal:${s.today.value}" else "" }
+    val back = { over = "" }
     BackHandler(over != "" || tab != "Today") { if (over != "") back() else tab = "Today" }
-    if (over == "quiz") return Quiz(s) { over = "" }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         AnimatedContent(
             over.ifEmpty { tab }, Modifier.weight(1f).fillMaxWidth(),
@@ -93,20 +88,13 @@ private fun Home(s: Store) {
                     "machines" -> { Header("My gym", back = back); Machines(s) }
                     "add" -> AddFood(s, date, argument, back)
                     "ex" -> ExerciseScreen(s, DayOfWeek.valueOf(argument.substringBefore(':')), argument.substringAfter(':'), open, back)
-                    "tool" -> ToolScreen(s, argument, back)
-                    "panic" -> PanicScreen(s, argument, back)
-                    "challenge" -> ChallengeScreen(s, argument, back)
-                    "challenges" -> { Header("Challenges", back = back); ChallengeList(s, open) }
-                    "read" -> ReadScreen(s, argument, back)
                     "journal" -> JournalScreen(s, LocalDate.parse(argument), open, back)
-                    "session" -> SessionScreen(s, argument, back)
                     "days" -> Days(s, open, back)
                     "awards" -> AwardsScreen(s, back)
                     "walls" -> Wallpapers(s, back)
                     "Today" -> Today(s) { daysBack = 0; tab = it }
                     "Food" -> FoodScreen(s, date, { daysBack = ChronoUnit.DAYS.between(it, s.today.value).toInt() }, open)
                     "Workout" -> Workout(s, open)
-                    "Quests" -> Quests(s, section, { section = it }, open)
                     "Me" -> Me(s, open)
                 }
             }
@@ -117,7 +105,6 @@ private fun Home(s: Store) {
                 NavItem("Today", R.drawable.i_house, tab) { tab = it }
                 NavItem("Food", R.drawable.i_utensils, tab) { tab = it; daysBack = 0 }
                 NavItem("Workout", R.drawable.i_dumbbell, tab) { tab = it }
-                NavItem("Quests", R.drawable.i_compass, tab) { tab = it }
                 NavItem("Me", R.drawable.i_user, tab) { tab = it }
             }
             IconBtn(R.drawable.i_plus, "Log food", Modifier.size(64.dp), Blood) {

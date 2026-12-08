@@ -128,13 +128,16 @@ fun ProgressSections(s: Store, open: (String) -> Unit) {
         Item("Reminders", if (tone == "Off") "Off" else "$tone · ${s.int("amHour", 8)}:00 and ${s.int("pmHour", 20)}:00", { dialog = "tone" }, trailing = chevron)
         if (tone != "Off") Item("Reminder times", "Morning and evening hour", { dialog = "hours" }, trailing = chevron)
         Item("Theme", THEMES[s.int("theme", 0).coerceIn(THEMES.indices)].first, { dialog = "theme" }, trailing = chevron)
-        Item("Retake the start quiz", "New plan and starting stats", { open("quiz") }, trailing = chevron)
+        Item("Free weights", if (s.machinesFirst) "Machines and cables first" else "Dumbbells and bars first", { dialog = "weights" }, trailing = chevron)
         Item("Photo scan key", if (s["geminiKey"] == null) "Not set up" else "Saved on this phone", { dialog = "key" }, trailing = chevron)
         Item("Save backup", "Export your data to a file. Journal photos aren't included", { save.launch("ritual-$d.json") }, trailing = chevron)
         Item("Restore backup", "Replace all data from a file", { dialog = "restore" }, trailing = chevron)
     }
     Small("Aim to gain 0.15–0.25 kg a week. If weight is flat for 2–3 weeks, add 150–200 kcal")
     if (message.isNotEmpty()) Small(message, Bone)
+    if (dialog == "weights") Choose("Free weights", listOf("Machines and cables first", "Dumbbells and bars first"), if (s.machinesFirst) "Machines and cables first" else "Dumbbells and bars first", { dialog = "" }) {
+        s["freeWeights"] = if (it.startsWith("Dumbbells")) "1" else "0"
+    }
     if (dialog == "difficulty") Choose("Difficulty", listOf("Easy", "Medium", "Hard"), s["difficulty"] ?: "Medium", { dialog = "" }) { s["difficulty"] = it }
     if (dialog == "penalties") Choose("XP penalties", listOf("On", "Off"), if (s["penalties"] != "0") "On" else "Off", { dialog = "" }) { s["penalties"] = if (it == "On") "1" else "0" }
     if (dialog == "theme") Choose("Theme", THEMES.map { it.first }, THEMES[s.int("theme", 0).coerceIn(THEMES.indices)].first, { dialog = "" }) { picked ->

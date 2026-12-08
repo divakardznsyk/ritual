@@ -33,6 +33,8 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
+val SHORT_DAY: java.time.format.DateTimeFormatter = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM")
+
 private fun photoFile(context: Context, name: String) = File(File(context.filesDir, "journal").apply { mkdirs() }, name)
 
 /** Copies a picked photo into the app, scaled down, so it stays even if the original is deleted. */
@@ -96,36 +98,6 @@ fun JournalScreen(s: Store, date: LocalDate, open: (String) -> Unit, close: () -
         placeholder = { Text("What happened? How did it feel?", color = Muted) },
     )
     Small("Saved as you type · +100 XP for the day")
-    if (date == s.today.value) {
-        Section("Self-awareness sessions", "+150 XP")
-        Panel {
-            SESSIONS_AWARE.forEach { p ->
-                Item(p.name, "${p.questions.size} questions" + if (s.did("M", p.name)) " · done today" else "", { open("session:${p.name}") },
-                    trailing = { Glyph(R.drawable.i_chevron_right, Muted) })
-            }
-        }
-    }
-}
-
-@Composable
-fun SessionScreen(s: Store, name: String, close: () -> Unit) {
-    val session = SESSIONS_AWARE.firstOrNull { it.name == name } ?: return
-    val answers = session.questions.map { rememberSaveable { mutableStateOf("") } }
-    Header(session.name, "Answer for yourself only", close)
-    session.questions.forEachIndexed { i, q ->
-        Body(q)
-        OutlinedTextField(answers[i].value, { answers[i].value = it }, Modifier.fillMaxWidth(), minLines = 3)
-    }
-    Pill("Save to journal", Modifier.fillMaxWidth(), primary = true) {
-        val written = session.questions.indices.filter { answers[it].value.isNotBlank() }
-        if (written.isNotEmpty()) {
-            val key = "journal:${s.today.value}"
-            val entry = session.name + written.joinToString("") { "\n\n${session.questions[it]}\n${answers[it].value.trim()}" }
-            s[key] = listOfNotNull(s[key], entry).joinToString("\n\n")
-            s.setDid("M", session.name, true)
-            close()
-        }
-    }
 }
 
 @Composable

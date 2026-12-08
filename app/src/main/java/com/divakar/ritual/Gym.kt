@@ -70,12 +70,12 @@ fun RestTimer() {
 fun Workout(s: Store, open: (String) -> Unit) {
     val today = s.today.value
     val exercises = rememberExercises()
-    var dow by rememberSaveable(today.toString()) { mutableStateOf(if (today.dayOfWeek in s.plan) today.dayOfWeek else s.plan.keys.first()) }
+    var dow by rememberSaveable(today.toString()) { mutableStateOf(trainDay(s.plan.keys, today) ?: s.plan.keys.first()) }
     val shown = if (dow in s.plan) dow else s.plan.keys.first()
     val day = s.plan.getValue(shown)
     var picking by remember { mutableStateOf(false) }
 
-    Header("Workout", "5 days a week") { IconBtn(R.drawable.i_settings_2, "My gym's machines") { open("machines") } }
+    Header("Workout", "5 days a week · ${day.second.size} exercises") { IconBtn(R.drawable.i_settings_2, "My gym's machines") { open("machines") } }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         DayOfWeek.values().forEach { k ->
             val on = k == shown
@@ -92,10 +92,11 @@ fun Workout(s: Store, open: (String) -> Unit) {
     }
 
     TextButton({ picking = true }) { Text("Change gym days", color = Muted) }
+    if (gymClosed(today)) Small("The gym is closed today (2nd and 4th Saturday). Sets you log still count", Bone)
     if (picking) GymDays(s) { picking = false }
 
     val logs = sets(s["sets:$today"])
-    val picks = day.second.map { it to it.pick(s.equipment, s["swap:${it.key}"]) }
+    val picks = day.second.map { it to it.pick(s.equipment, s["swap:${it.key}"], s.machinesFirst) }
     val planned = day.second.sumOf { plannedSets(it, s.start, today) }
     val done = picks.sumOf { (slot, o) -> minOf(logs.count { it.ex == o.id }, plannedSets(slot, s.start, today)) }
     Panel {
@@ -134,7 +135,7 @@ private fun GymDays(s: Store, close: () -> Unit) {
         onDismissRequest = close, containerColor = Surface1, title = { Big("Gym days", 22) },
         text = {
             Column {
-                Small("Pick 5. Workouts follow in order: ${SESSIONS.joinToString { it.first }}", Bone)
+                Small("Pick 5. Workouts follow in order: ${SESSIONS.joinToString { it.first }}. The gym is shut on the 2nd and 4th Saturday, and Saturday's workout then moves to Sunday if Sunday isn't a gym day", Bone)
                 DayOfWeek.values().forEach { k ->
                     val on = k in days
                     Row(
@@ -158,7 +159,7 @@ fun ExerciseScreen(s: Store, dow: DayOfWeek, key: String, moveTo: (String) -> Un
     val today = s.today.value
     val exercises = rememberExercises()
     val slot = s.plan.getValue(dow).second.first { it.key == key }
-    val option = slot.pick(s.equipment, s["swap:$key"])
+    val option = slot.pick(s.equipment, s["swap:$key"], s.machinesFirst)
     val ex = exercises.getValue(option.id)
     val planned = plannedSets(slot, s.start, today)
     val logged = sets(s["sets:$today"]).filter { it.ex == option.id }
@@ -168,7 +169,7 @@ fun ExerciseScreen(s: Store, dow: DayOfWeek, key: String, moveTo: (String) -> Un
     var swapping by remember { mutableStateOf(false) }
     var how by remember { mutableStateOf(false) }
     var extra by remember(option.id) { mutableIntStateOf(0) }
-    val choices = slot.available(s.equipment).distinctBy { it.id }
+    val choices = slot.available(s.equipment, s.machinesFirst).distinctBy { it.id }
 
     Header(s.plan.getValue(dow).first, back = close) {
         if (choices.size > 1) IconBtn(R.drawable.i_repeat, "Swap exercise") { swapping = true }
@@ -224,7 +225,7 @@ fun ExerciseScreen(s: Store, dow: DayOfWeek, key: String, moveTo: (String) -> Un
     }
     if (nextKey != null) {
         val next = s.plan.getValue(dow).second.first { it.key == nextKey }
-        val o = next.pick(s.equipment, s["swap:$nextKey"])
+        val o = next.pick(s.equipment, s["swap:$nextKey"], s.machinesFirst)
         Panel(onClick = { moveTo("ex:$dow:$nextKey") }) {
             Item(exercises.getValue(o.id).name, "Up next", leading = { Photo(o.id, Modifier.size(56.dp)) }, trailing = { Glyph(R.drawable.i_chevron_right, Muted) })
         }

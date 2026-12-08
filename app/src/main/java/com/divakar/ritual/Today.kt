@@ -26,7 +26,7 @@ fun Today(s: Store, go: (String) -> Unit) {
     val water = s.int("water:$d", 0)
     val steps = s.int("steps:$d", 0)
     val done = s.list("done:$d")
-    val day = s.plan[d.dayOfWeek]
+    val day = s.sessionOn(d)
     var dialog by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf(false) }
     var permitted by remember { mutableStateOf(hasSteps(context)) }
@@ -78,7 +78,7 @@ fun Today(s: Store, go: (String) -> Unit) {
             Glyph(R.drawable.i_dumbbell, Color.White, 32.dp)
             Column(Modifier.weight(1f)) {
                 Big(day?.first ?: "Rest day", 20, Color.White)
-                Small(if (day == null) "Walk, eat, sleep" else "${s.list("sets:$d").size} of $planned sets", Color.White)
+                Small(if (gymClosed(d)) "Gym closed today. Walk, eat, rest" else if (day == null) "Walk, eat, sleep" else "${s.list("sets:$d").size} of $planned sets", Color.White)
             }
             Glyph(R.drawable.i_chevron_right, Color.White)
         }
@@ -106,8 +106,6 @@ fun Today(s: Store, go: (String) -> Unit) {
                     else Small("+${Xp.HABIT}")
                 }
             }
-            val quest = questOf(d)
-            Check(quest, s.did("Q", quest), "Side quest", { s.setDid("Q", quest, !s.did("Q", quest)) }) { Small("+200") }
             if (editing || s.tasks.isEmpty()) Pill("Add habit", Modifier.fillMaxWidth()) { dialog = "task" }
         }
     }

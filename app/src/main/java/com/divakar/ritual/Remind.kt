@@ -14,6 +14,16 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
+/** Morning and evening lines per tone. */
+val NUDGES: Map<String, Pair<List<String>, List<String>>> = mapOf(
+    "Positive" to (listOf("A fresh day. Start with one small win", "You showed up yesterday. Again today?", "Good morning. Breakfast, water, then the gym") to
+        listOf("Still time to finish today's list", "One more tick before you rest", "Log dinner, then you're done")),
+    "Stoic" to (listOf("The day is yours to use", "Do what is in front of you", "Begin. Mood is not required") to
+        listOf("The day is closing. Finish what you chose", "What remains is within your control", "Act now, rest after")),
+    "Harsh" to (listOf("Up. The sets won't log themselves", "Excuses build nothing. Start", "Yesterday doesn't count today") to
+        listOf("Your list is still open. Fix that", "Skipping tonight costs your streak", "Eat, log it, finish the day")),
+)
+
 private fun saved(context: Context) = context.getSharedPreferences("ritual", Context.MODE_PRIVATE)
 
 /** A morning and an evening alarm, or none when reminders are off. Safe to call any number of times. */

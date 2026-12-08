@@ -4,68 +4,42 @@ shot 02-today-more
 tap Add to-do
 shot 03-todo
 back
-tap Quests
-shot 10-mine
+tap Workout
+shot 10-workout
 scroll
-shot 11-mine-more
+shot 11-workout-more
 up
-up
-tap Explore
-shot 12-explore
-tap Growth
-shot 13-growth
-tap 75-day grind
-shot 14-challenge
+tap Change gym days
+shot 12-gym-days
+tap Cancel
+tap Leverage Incline Chest Press
+shot 13-exercise
+tap Log set 1
+shot 14-set-logged
 back
-tap Start smaller than feels useful
-shot 15-lesson
-back
-tap Tools
-shot 16-tools
-tap Focus
-tap Start focusing
-shot 17-focus
-tap Give up
-back
-tap Tools
-tap Sleep
-shot 18-sleep
+tap Pull
+tap My gym's machines
+shot 15-machines
+scroll
+shot 16-machines-more
 back
 tap Me
 shot 20-me
 scroll
 shot 21-me-more
 scroll
-shot 22-me-progress
 scroll
 scroll
-scroll
-shot 23-me-settings
-tap Today
-tap Me
-tap Journal
-shot 24-journal
-tap Evening review
-shot 25-session
-back
-back
-tap Me
-tap Days
-shot 26-days
-back
-tap Me
+shot 22-me-settings
+tap Free weights
+shot 23-free-weights
+tap Close
+up
+up
+up
+up
 tap Achievements
-shot 27-awards
-back
-tap Me
-tap Wallpapers
-shot 28-walls
+shot 24-awards
 back
 tap Food
 shot 30-food
-tap Workout
-tap Mon
-shot 31-workout
-tap Incline Dumbbell Press
-tap Log set 1
-shot 32-set-logged
