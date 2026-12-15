@@ -4,45 +4,8 @@ import java.time.DayOfWeek
 import java.time.DayOfWeek.*
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
-import kotlin.math.roundToInt
 
-data class Targets(val kcal: Int, val protein: Int, val fat: Int, val carbs: Int)
-
-/** Mifflin-St Jeor (male), moderately active, +300 lean bulk, rounded to 50. */
-fun targets(kg: Float, cm: Int, age: Int): Targets {
-    val kcal = (((10 * kg + 6.25f * cm - 5 * age + 5) * 1.55f + 300) / 50).roundToInt() * 50
-    val p = (kg * 1.8f).roundToInt()
-    val f = (kg * 1.4f).roundToInt()
-    return Targets(kcal, p, f, (kcal - p * 4 - f * 9) / 4)
-}
-
-val MEALS = listOf("Breakfast", "Lunch", "Snacks", "Dinner")
-
-data class Food(val name: String, val kcal: Int, val p: Int, val c: Int, val f: Int, val meal: String = "") {
-    fun line() = "$name|$kcal|$p|$c|$f" + if (meal.isEmpty()) "" else "|$meal"
-}
-
-/** The meal a new entry most likely belongs to at this hour. */
-fun mealAt(hour: Int) = when (hour) { in 4..10 -> "Breakfast"; in 11..15 -> "Lunch"; in 19..23 -> "Dinner"; else -> "Snacks" }
-
-/** A packet's per-100 g label values scaled to what was eaten. Null if the numbers are unusable. */
-fun portion(name: String, grams: Int, kcal: Double, p: Double, c: Double, f: Double): Food? {
-    if (grams !in 1..2000 || kcal.isNaN() || kcal !in 0.0..950.0) return null
-    fun at(v: Double) = if (v.isNaN()) 0 else (v.coerceIn(0.0, 950.0) * grams / 100).roundToInt()
-    return Food(clean("${clean(name).take(30)}, $grams g"), at(kcal), at(p), at(c), at(f))
-}
-
-/** Timeouts, overload, a missing model or a per-model limit: another model may still answer. */
-fun tryNextModel(status: Int) = status == 0 || status == 404 || status == 429 || status >= 500
-
-fun clean(s: String) = s.replace(Regex("[|\n\r]"), " ").trim().take(40)
 fun lines(s: String?) = s?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
-fun foods(s: String?) = lines(s).mapNotNull { l ->
-    val a = l.split("|")
-    val n = a.drop(1).take(4).mapNotNull { it.toIntOrNull() }
-    if (a.size in 5..6 && n.size == 4) Food(a[0], n[0], n[1], n[2], n[3], a.getOrElse(5) { "" }) else null
-}
-
 data class SetLog(val ex: String, val kg: Float, val reps: Int) {
     fun line() = "$ex|$kg|$reps"
 }
@@ -139,9 +102,6 @@ fun week(days: String?): Map<DayOfWeek, Pair<String, List<Slot>>> {
 fun plannedSets(slot: Slot, start: LocalDate, day: LocalDate) =
     if (ChronoUnit.DAYS.between(start, day) < 14) minOf(2, slot.sets) else slot.sets
 
-fun slideEarned(tasks: List<String>, done: List<String>, water: Int, goal: Int, logged: Int, planned: Int) =
-    done.containsAll(tasks) && water >= goal && logged * 10 >= planned * 7
-
 val EQUIPMENT = listOf(
     Triple("db", "Dumbbells", "Dumbbell_Bicep_Curl"), Triple("bb", "Barbell and plates", "Barbell_Curl"),
     Triple("ez", "EZ curl bar", "EZ-Bar_Curl"), Triple("bench", "Flat bench", "Dumbbell_Bench_Press"),
@@ -159,74 +119,3 @@ val EQUIPMENT = listOf(
     Triple("bike", "Exercise bike", "Bicycling_Stationary"), Triple("treadmill", "Treadmill", "Jogging_Treadmill"),
     Triple("rower", "Rowing machine", "Rowing_Stationary"), Triple("stepper", "Stair stepper", "Stairmaster"),
 )
-
-/** What the gym has, as ticked in "My gym". Used once, so existing installs match too. */
-const val MY_GYM = "legext,legcurl,curlm,chestm,pullup,pecdeck,shoulderm,legpress,calfm,abm,smith,db,bike,treadmill,rower,stepper"
-
-val FOODS = foods("""Roti, 1|110|3|20|2
-Rice, 1 katori|195|4|43|0
-Dal, 1 katori|150|8|20|4
-Sabzi, 1 katori|130|3|12|8
-Chana or rajma, 1 katori|180|9|26|4
-Paneer, 100 g|290|18|4|22
-Curd, 1 katori|90|5|7|5
-Egg, 1 boiled|72|6|0|5
-Muesli, 50 g|190|5|33|4
-Milk, 250 ml|160|8|12|8
-Poha, 1 plate|270|6|45|8
-Banana, 1|105|1|27|0
-Peanuts, 30 g|170|8|5|14
-Egg omelette, 2 eggs|190|13|2|14
-Egg bhurji, 2 eggs|220|14|4|16
-Egg curry, 2 eggs|260|15|8|18
-Egg white, 1|17|4|0|0
-Chapati with ghee, 1|140|3|20|5
-Paratha, 1|210|5|28|9
-Aloo paratha, 1|290|6|40|12
-Bhakri, 1|150|4|30|2
-Puri, 1|100|2|12|5
-Bread, 2 slices|160|6|30|2
-Jeera rice, 1 katori|230|4|42|5
-Veg pulao, 1 plate|330|7|55|9
-Veg biryani, 1 plate|420|9|65|13
-Khichdi, 1 plate|320|11|55|7
-Curd rice, 1 plate|300|8|48|8
-Sambar, 1 katori|110|5|16|3
-Usal, 1 katori|190|10|26|6
-Soya chunk sabzi, 1 katori|180|16|12|8
-Paneer sabzi, 1 katori|280|13|8|22
-Aloo sabzi, 1 katori|180|3|24|8
-Salad, 1 plate|40|2|8|0
-Upma, 1 plate|250|6|40|7
-Idli, 2|130|4|26|1
-Medu vada, 2|280|7|30|15
-Dosa, 1 plain|170|4|29|4
-Masala dosa, 1|330|7|50|12
-Misal pav, 1 plate|480|17|62|18
-Vada pav, 1|290|6|40|12
-Samosa, 1|260|4|30|14
-Maggi, 1 pack|310|7|44|12
-Sandwich, veg|260|8|38|8
-Oats, 50 g|190|7|33|4
-Roasted chana, 50 g|185|10|30|3
-Soya chunks, 50 g dry|170|26|16|0
-Peanut butter, 1 tbsp|95|4|3|8
-Almonds, 10|70|3|3|6
-Dates, 3|200|2|54|0
-Apple, 1|95|0|25|0
-Orange, 1|60|1|15|0
-Buttermilk, 1 glass|60|3|5|3
-Lassi, sweet glass|220|7|32|7
-Tea with milk, 1 cup|90|2|13|3
-Coffee with milk, 1 cup|100|3|13|4
-Banana shake, 1 glass|320|10|52|9
-Chicken curry, 1 katori|280|24|6|18
-Chicken breast, 100 g|165|31|0|4""")
-
-val COMBOS: Map<String, List<Food>> = FOODS.associateBy { it.name }.let { f ->
-    fun g(n: String) = f.getValue(n)
-    mapOf(
-        "Muesli breakfast" to listOf(g("Muesli, 50 g"), g("Milk, 250 ml"), g("Egg, 1 boiled"), g("Egg, 1 boiled")),
-        "Mess thali" to listOf(g("Roti, 1"), g("Roti, 1"), g("Roti, 1"), g("Rice, 1 katori"), g("Dal, 1 katori"), g("Sabzi, 1 katori"), g("Curd, 1 katori")),
-    )
-}

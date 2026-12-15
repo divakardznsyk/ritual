@@ -6,18 +6,9 @@ def adb(*a, **k): return subprocess.run(["adb", *a], check=True, capture_output=
 
 def seed():
     day = lambda n: (dt.date.fromisoformat(adb("shell", "date +%F").decode().strip()) - dt.timedelta(n)).isoformat()
-    d = {"start": day(20), "kcal": "2550", "protein": "90", "carbs": "390", "fat": "70",
-         f"water:{day(0)}": "1250", f"steps:{day(0)}": "5230",
-         f"done:{day(0)}": "Creatine, 3–5 g",
-         f"food:{day(0)}": "Muesli, 50 g|190|5|33|4|Breakfast\nMilk, 250 ml|160|8|12|8|Breakfast\nEgg, 1 boiled|72|6|0|5|Breakfast\nEgg, 1 boiled|72|6|0|5|Breakfast\nRoti, 1|110|3|20|2|Lunch\nDal, 1 katori|150|8|20|4|Lunch\nRice, 1 katori|195|4|43|0|Lunch"}
-    d.update({"quiz": "55,60,50,45", "tone": "Off", "todos": "Buy creatine|1|\nLaundry|0|",
-              "gym": "1", "equip": "legext,legcurl,curlm,chestm,pullup,pecdeck,shoulderm,legpress,calfm,abm,smith,db,bike,treadmill,rower,stepper",
-              f"journal:{day(1)}": "Good session, ate well"})
-    for i, kg in enumerate([49.2, 49.4, 49.3, 49.7, 49.9, 50.0]):
-        d[f"bw:{day((5 - i) * 4)}"] = str(kg)
-    for n in (1, 2, 4, 5, 8, 9, 11, 12): d[f"slide:{day(n)}"] = "1"
-    for n, extra in ((1, 3), (2, 1), (3, 4), (4, 2), (5, 3), (6, 1)):
-        d[f"food:{day(n)}"] = "\n".join(["Rice, 1 katori|195|4|43|0|Lunch"] * (6 + extra))
+    # "fresh" marks the one-time wipe as done, otherwise the app clears everything seeded here
+    d = {"fresh": "workout1", "start": day(20), "gymDays": "1,2,3,4,5",
+         "equip": "legext,legcurl,curlm,chestm,pullup,pecdeck,shoulderm,legpress,calfm,abm,smith,db,bike,treadmill,rower,stepper"}
     for n in (7, 3):
         d[f"sets:{day(n)}"] = "\n".join(f"Incline_Dumbbell_Press|{10 if n == 7 else 12.5}|10" for _ in range(3))
     esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "&#10;")

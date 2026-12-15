@@ -1,16 +1,12 @@
+shot r0-gym
+tap Dumbbells
+tap Leg press
+shot r1-gym-ticked
 tap Next
+shot r2-days
 tap Next
-tap Next
-tap Next
+shot r3-free-weights
 tap Start
-shot r1-today
-tap Workout
-shot r2-workout
-tap Me
-shot r3-me
-tap Log food
-tap Photo estimate
-shot r4-key
-tap Cancel
-tap Scan barcode
-shot r5-barcode
+shot r4-workout
+tap My gym's machines
+shot r5-machines

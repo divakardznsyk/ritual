@@ -1,7 +1,3 @@
-shot 01-today
-scroll
-shot 02-today-more
-tap Workout
 shot 10-workout
 scroll
 shot 11-workout-more
@@ -11,8 +7,6 @@ shot 12-gym-days
 tap Cancel
 tap Mon
 shot 12b-push
-scroll
-shot 12c-push-more
 up
 tap Leverage Incline Chest Press
 shot 13-exercise
@@ -21,26 +15,9 @@ shot 14-set-logged
 back
 tap My gym's machines
 shot 15-machines
+tap Dumbbells first
+shot 16-free-weights
 scroll
-shot 16-machines-more
+shot 17-machines-more
 back
-tap Me
-shot 20-me
-scroll
-shot 21-me-more
-scroll
-scroll
-scroll
-shot 22-me-settings
-tap Free weights
-shot 23-free-weights
-tap Close
-up
-up
-up
-up
-tap Achievements
-shot 24-awards
-back
-tap Food
-shot 30-food
+shot 18-workout-after

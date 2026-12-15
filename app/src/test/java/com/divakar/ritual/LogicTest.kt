@@ -9,13 +9,10 @@ class LogicTest {
 }
 
 fun selfCheck(assets: File) {
-    assertEquals(Targets(2550, 90, 70, 390), targets(50f, 168, 20))
     val all = SESSIONS.flatMap { it.second }
     assertEquals((1..5).map { java.time.DayOfWeek.of(it) }, week(null).keys.toList())
     assertEquals(week(null), week("1,1,9"))
     assertEquals("Upper and core", week("1,2,3,4,7")[java.time.DayOfWeek.SUNDAY]?.first)
-    assertEquals(true, tryNextModel(504))
-    assertEquals(false, tryNextModel(403))
     // every slot works with an empty gym, and every exercise has a photo
     all.forEach { it.pick(emptySet(), null) }
     (all.flatMap { s -> s.options.map { it.id } } + EQUIPMENT.map { it.third }).forEach {
@@ -25,50 +22,7 @@ fun selfCheck(assets: File) {
     assertEquals(12.5f, suggestKg(last, 3, 10))
     assertEquals(10f, suggestKg(last.take(2), 3, 10))
     assertEquals(null, suggestKg(emptyList(), 3, 10))
-    assertEquals(FOODS, foods(FOODS.joinToString("\n") { it.line() }))
-    val lunch = FOODS[0].copy(meal = "Lunch")
-    assertEquals(listOf(lunch), foods(lunch.line()))
-    assertEquals(FOODS.size, FOODS.distinctBy { it.name }.size)
-    assertEquals("Lunch", mealAt(13))
-    assertEquals(Food("Muesli, 50 g", 190, 5, 33, 4), portion("Muesli", 50, 380.0, 10.0, 66.0, 8.0))
-    assertEquals(null, portion("x", 0, 100.0, 1.0, 1.0, 1.0))
-    assertEquals(null, portion("x", 50, Double.NaN, 1.0, 1.0, 1.0))
-    assertEquals(false, slideEarned(listOf("a"), emptyList(), 3000, 3000, 0, 0))
-    assertEquals(true, slideEarned(listOf("a"), listOf("a"), 3000, 3000, 7, 10))
-    gameCheck()
     gymCheck()
-}
-
-fun gameCheck() {
-    val day = java.time.LocalDate.of(2026, 12, 1)
-    val logs = mutableMapOf(
-        "sets:$day" to "x|10.0|10\nx|10.0|9", "water:$day" to "5000", "walked:$day" to "1", "runs:$day" to "2.0|15",
-        "focus:$day" to "25", "did:$day" to "Q|a\nT|1\nT|2\nT|3\nT|4\nT|5\nT|6", "done:$day" to "Read 10 pages", "journal:$day" to " ",
-    )
-    // sets 40, water capped at the goal 120, steps 150, run 100; blank journal earns nothing; to-dos capped at 5; quests no longer pay
-    assertEquals(listOf(410, 50, 0, 150), dayXp(day, 3000, 8000) { logs[it] }.toList())
-    assertEquals(listOf(day), logDays(logs.keys + "bw:$day" + "swap:incline"))
-    logs["adj:$day"] = "-100"
-    val score = computeScore(listOf(60, 40, 40, 40), logs.keys, 3000, 8000) { logs[it] }
-    assertEquals(1800 + 610 - 100, score.total)
-    assertEquals(1, score.level)
-    assertEquals(2, computeScore(listOf(70, 60, 60, 60), logs.keys, 3000, 8000) { logs[it] }.level)
-    assertEquals(0, computeScore(listOf(0, 0, 0, 0), listOf("adj:$day"), 3000, 8000) { if (it == "adj:$day") "-500" else null }.total)
-
-    val run = (1L..3L).map { day.minusDays(it) }.toSet() + (10L..14L).map { day.minusDays(it) }
-    assertEquals(3 to 5, streaks(run, day))
-    assertEquals(0 to 0, streaks(emptySet(), day))
-
-    // a streak broken yesterday costs 300, scaled by difficulty, and only once the slide was earned the day before
-    val past = mapOf("slide:${day.minusDays(1)}" to "1")
-    assertEquals(-300, settleDay(day, 100) { past[it] })
-    assertEquals(-600, settleDay(day, penaltyPercent("Hard", true)) { past[it] })
-    assertEquals(0, settleDay(day, penaltyPercent("Hard", false)) { past[it] })
-    assertEquals(0, settleDay(day, 100) { null })
-    assertEquals(0, settleDay(day, 100) { past[it] ?: if (it == "slide:$day") "1" else null })
-
-    check(awards(logs.keys, 2, 1) { logs[it] }.first().done)
-    check(!awards(emptyList(), 1, 0) { null }.any { it.done })
 }
 
 fun gymCheck() {
@@ -100,7 +54,7 @@ fun gymCheck() {
         check(ids.size == ids.toSet().size) { "$name $ids" }
     }
     // this gym: no bench, cable or lat pulldown, so nothing in any session may need them, and no repeats
-    val mine = MY_GYM.split(",").toSet()
+    val mine = "legext,legcurl,curlm,chestm,pullup,pecdeck,shoulderm,legpress,calfm,abm,smith,db,bike,treadmill,rower,stepper".split(",").toSet()
     check(mine.all { k -> EQUIPMENT.any { it.first == k } })
     for (first in listOf(false, true)) SESSIONS.forEach { (name, slots) ->
         val picks = slots.map { it.pick(mine, null, first) }

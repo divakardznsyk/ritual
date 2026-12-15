@@ -1,8 +1,8 @@
 # Ritual
 
-Fitness tracker: macros, gym sets with a machine-friendly plan, steps and daily tasks earn XP. Android 14 or newer.
+Workout tracker: tell it which machines your gym has and which 5 days you train, and it builds the sessions from that. Logs sets, suggests weights, times rests. Android 14 or newer.
 
-Your logs and photos stay on the phone. Internet is used only when you scan: barcodes go to [Open Food Facts](https://world.openfoodfacts.org) (ODbL), food photos go to Google Gemini with your own API key.
+Everything stays on the phone. The app has no internet access.
 
 ## [Download the app](https://github.com/divakardznsyk/ritual/releases/latest/download/ritual.apk)
 

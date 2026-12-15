@@ -53,12 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
-// One accent, one grey family. Cards 24dp, actions are pills. Amber and violet only tell macros apart.
-val THEMES = listOf("Crimson" to Color(0xFFE0362C), "Forest" to Color(0xFF2E8B57), "Ocean" to Color(0xFF2F72E0), "Rose" to Color(0xFFD63F7A), "Violet" to Color(0xFF7C55DE))
-/** The accent. It keeps its first name; the theme setting changes what it holds. */
-var Blood: Color by mutableStateOf(THEMES[0].second)
-val Amber = Color(0xFFF0A92E)
-val Violet = Color(0xFF9B7BFF)
+// One accent, one grey family. Cards 24dp, actions are pills.
+val Blood = Color(0xFFE0362C)
 val Bone = Color(0xFFF2F0EE)
 val Muted = Color(0xFF9A9796)
 val Surface1 = Color(0xFF141313)
@@ -115,61 +111,6 @@ fun Meter(value: Int, goal: Int, modifier: Modifier = Modifier, color: Color = B
 
 /** Open-bottomed progress arc around a number. */
 @Composable
-fun Gauge(value: Int, goal: Int, size: Dp, content: @Composable ColumnScope.() -> Unit) {
-    val sweep by animateFloatAsState((value / goal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) * 270f, tween(300), label = "gauge")
-    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = 10.dp.toPx()
-            val box = Size(this.size.width - w, this.size.height - w)
-            val at = Offset(w / 2, w / 2)
-            val stroke = Stroke(w, cap = StrokeCap.Round)
-            drawArc(Surface2, 135f, 270f, false, at, box, style = stroke)
-            if (sweep > 0f) drawArc(Blood, 135f, sweep, false, at, box, style = stroke)
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, content = content)
-    }
-}
-
-@Composable
-fun Macros(eaten: List<Food>, t: Targets) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    listOf(
-        Macro("Protein", R.drawable.i_drumstick, Blood, eaten.sumOf { it.p }, t.protein),
-        Macro("Carbs", R.drawable.i_wheat, Amber, eaten.sumOf { it.c }, t.carbs),
-        Macro("Fat", R.drawable.i_nut, Violet, eaten.sumOf { it.f }, t.fat),
-    ).forEach { m ->
-        Column(Modifier.weight(1f).clip(CardShape).background(Surface1).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { Glyph(m.icon, m.color, 16.dp); Small(m.name) }
-            Row(verticalAlignment = Alignment.Bottom) { Big("${m.value}", 24); Small("/${m.goal}g", modifier = Modifier.padding(bottom = 4.dp)) }
-            Meter(m.value, m.goal, color = m.color)
-            Small(if (m.value <= m.goal) "${m.goal - m.value} g left" else "${m.value - m.goal} g over")
-        }
-    }
-}
-
-private class Macro(val name: String, val icon: Int, val color: Color, val value: Int, val goal: Int)
-
-/** Scrollable run of recent days, newest at the right; a red dot marks an earned slide. */
-@Composable
-fun DateStrip(s: Store, selected: LocalDate, select: (LocalDate) -> Unit) {
-    val today = s.today.value
-    LazyRow(Modifier.fillMaxWidth(), reverseLayout = true, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(60) { back ->
-            val day = today.minusDays(back.toLong())
-            val on = day == selected
-            Column(
-                Modifier.width(44.dp).clip(RoundedCornerShape(16.dp)).background(if (on) Bone else Surface1)
-                    .selectable(selected = on, role = Role.Tab) { select(day) }.padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Small(day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault()), if (on) Color.Black else Muted)
-                Big("${day.dayOfMonth}", 18, if (on) Color.Black else Bone)
-                Box(Modifier.size(6.dp).clip(CircleShape).background(if (s["slide:$day"] != null) Blood else Color.Transparent))
-            }
-        }
-    }
-}
-
-@Composable
 fun Glyph(id: Int, color: Color = Bone, size: Dp = 24.dp, label: String? = null) =
     Icon(painterResource(id), label, Modifier.size(size), tint = color)
 
@@ -217,45 +158,6 @@ fun Item(
 }
 
 /** Big number over a draggable tick ruler, with − and + for precise or accessible input. */
-@Composable
-fun Ruler(value: Float, onChange: (Float) -> Unit, range: ClosedFloatingPointRange<Float>, step: Float, unit: String) {
-    val haptic = LocalHapticFeedback.current
-    val current by rememberUpdatedState(value)
-    val change by rememberUpdatedState(onChange)
-    fun snap(v: Float) = ((v / step).roundToInt() * step).coerceIn(range.start, range.endInclusive)
-    val shown = if (step >= 1f) value.roundToInt().toString() else "%.1f".format(value)
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Pill("−", Modifier.semantics { contentDescription = "Decrease $unit" }) { onChange(snap(value - step)) }
-            Row(verticalAlignment = Alignment.Bottom) {
-                Big(shown, 96, Blood); Big(" $unit", 28, modifier = Modifier.padding(bottom = 12.dp))
-            }
-            Pill("+", Modifier.semantics { contentDescription = "Increase $unit" }) { onChange(snap(value + step)) }
-        }
-        Canvas(Modifier.fillMaxWidth().height(56.dp).pointerInput(range, step) {
-            var raw = 0f
-            detectHorizontalDragGestures(onDragStart = { raw = current }) { pointer, dx ->
-                pointer.consume()
-                raw = (raw - dx / 12.dp.toPx() * step).coerceIn(range.start, range.endInclusive)
-                val next = snap(raw)
-                if (next != current) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); change(next) }
-            }
-        }) {
-            val gap = 12.dp.toPx()
-            val centre = (value / step).roundToInt()
-            val n = (size.width / gap / 2).toInt() + 1
-            for (i in -n..n) {
-                val v = (centre + i) * step
-                if (v < range.start || v > range.endInclusive) continue
-                val x = size.width / 2 + i * gap
-                val h = if ((centre + i) % 5 == 0) 28.dp.toPx() else 16.dp.toPx()
-                drawLine(Muted.copy(alpha = 0.5f), Offset(x, (size.height - h) / 2), Offset(x, (size.height + h) / 2), 1.5.dp.toPx())
-            }
-            drawLine(Blood, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), 3.dp.toPx())
-        }
-    }
-}
-
 val photos = object : LruCache<String, ImageBitmap>(24 * 1024) {
     override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4 / 1024
 }
@@ -292,19 +194,6 @@ fun Ask(title: String, fields: List<Pair<String, String>>, numeric: Set<Int> = e
 }
 
 /** The signature: a glass slide, with a drop once the day is complete. */
-@Composable
-fun Slide(filled: Boolean, today: Boolean, modifier: Modifier = Modifier) = Canvas(modifier.aspectRatio(0.72f)) {
-    val r = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx())
-    drawRoundRect(Surface1, cornerRadius = r)
-    drawRoundRect(if (today) Bone else Surface2, cornerRadius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
-    drawLine(Surface2, Offset(0f, size.height * 0.22f), Offset(size.width, size.height * 0.22f), 1.dp.toPx())
-    if (filled) {
-        val c = Offset(size.width / 2, size.height * 0.6f)
-        drawCircle(Blood, size.width * 0.28f, c)
-        drawCircle(Color.White.copy(alpha = 0.25f), size.width * 0.07f, c + Offset(-size.width * 0.1f, -size.width * 0.1f))
-    }
-}
-
 @Composable
 fun Segments(options: List<String>, selected: String, select: (String) -> Unit) =
     Row(Modifier.fillMaxWidth().clip(CircleShape).background(Surface1)) {

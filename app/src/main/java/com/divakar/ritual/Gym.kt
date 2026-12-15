@@ -146,7 +146,7 @@ private fun GymDays(s: Store, close: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton({ s["gymDays"] = days.map { it.value }.sorted().joinToString(","); s.checkSlide(); close() }, enabled = days.size == 5) {
+            TextButton({ s["gymDays"] = days.map { it.value }.sorted().joinToString(","); close() }, enabled = days.size == 5) {
                 Text(if (days.size == 5) "Save" else "${days.size} of 5", color = Bone)
             }
         },
@@ -210,7 +210,6 @@ fun ExerciseScreen(s: Store, dow: DayOfWeek, key: String, moveTo: (String) -> Un
                         restEnd.longValue = System.currentTimeMillis() + 90_000
                     }
                     s["sets:$today"] = all.joinToString("\n")
-                    s.checkSlide()
                 }
             }
         }
