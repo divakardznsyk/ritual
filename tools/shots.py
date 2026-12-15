@@ -11,7 +11,7 @@ def seed():
          f"done:{day(0)}": "Creatine, 3–5 g",
          f"food:{day(0)}": "Muesli, 50 g|190|5|33|4|Breakfast\nMilk, 250 ml|160|8|12|8|Breakfast\nEgg, 1 boiled|72|6|0|5|Breakfast\nEgg, 1 boiled|72|6|0|5|Breakfast\nRoti, 1|110|3|20|2|Lunch\nDal, 1 katori|150|8|20|4|Lunch\nRice, 1 katori|195|4|43|0|Lunch"}
     d.update({"quiz": "55,60,50,45", "tone": "Off", "todos": "Buy creatine|1|\nLaundry|0|",
-              "equip": "db,bench,incline,cable,latpd,row,legpress,chestm,pecdeck,legext,legcurl,rowm,curlm,tricm,shoulderm,calfm,hack,abm",
+              "gym": "1", "equip": "legext,legcurl,curlm,chestm,pullup,pecdeck,shoulderm,legpress,calfm,abm,smith,db,bike,treadmill,rower,stepper",
               f"journal:{day(1)}": "Good session, ate well"})
     for i, kg in enumerate([49.2, 49.4, 49.3, 49.7, 49.9, 50.0]):
         d[f"bw:{day((5 - i) * 4)}"] = str(kg)

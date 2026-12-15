@@ -82,7 +82,7 @@ private val incline = listOf(o("Incline_Dumbbell_Press", "db", "incline"), o("Sm
 private val fly = listOf(o("Dumbbell_Flyes", "db", "bench"), o("Butterfly", "pecdeck"), o("Cable_Crossover", "cable"), o("Flat_Bench_Cable_Flyes", "cable", "bench"), o("Incline_Push-Up_Wide"))
 private val ohp = listOf(o("Dumbbell_Shoulder_Press", "db"), o("Machine_Shoulder_Military_Press", "shoulderm"), o("Leverage_Shoulder_Press", "shoulderm"), o("Smith_Machine_Overhead_Shoulder_Press", "smith"), o("Cable_Shoulder_Press", "cable"), o("Standing_Military_Press", "bb"), home("Pushups", "Raise your hips high to load the shoulders"))
 private val lateral = listOf(o("Side_Lateral_Raise", "db"), o("Cable_Seated_Lateral_Raise", "cable"), home("Side_Lateral_Raise", BOTTLE))
-private val pushdown = listOf(o("Triceps_Pushdown", "cable"), o("Standing_Dumbbell_Triceps_Extension", "db"), o("Bench_Dips", "bench"), o("Incline_Push-Up_Close-Grip"))
+private val pushdown = listOf(o("Triceps_Pushdown", "cable"), o("Tricep_Dumbbell_Kickback", "db"), o("Bench_Dips", "bench"), o("Incline_Push-Up_Close-Grip"))
 private val overhead = listOf(o("Cable_Rope_Overhead_Triceps_Extension", "cable"), o("Standing_Dumbbell_Triceps_Extension", "db"), o("Standing_Overhead_Barbell_Triceps_Extension", "bb"), o("Push-Ups_-_Close_Triceps_Position"))
 private val pulldown = listOf(o("Wide-Grip_Lat_Pulldown", "latpd"), o("Close-Grip_Front_Lat_Pulldown", "latpd"), o("Underhand_Cable_Pulldowns", "latpd"), o("Pullups", "pullup"), o("Inverted_Row", "smith"), home("Bent_Over_Two-Dumbbell_Row", BAG))
 private val row = listOf(o("Seated_Cable_Rows", "row"), o("Bent_Over_Two-Dumbbell_Row", "db"), o("Bent_Over_Barbell_Row", "bb"), o("Inverted_Row", "smith"), home("Bent_Over_Two-Dumbbell_Row", BAG))
@@ -107,14 +107,15 @@ private val legcurl = listOf(o("Lying_Leg_Curls", "legcurl"), o("Seated_Leg_Curl
 private val calf = listOf(o("Standing_Calf_Raises", "calfm"), o("Seated_Calf_Raise", "calfm"), o("Smith_Machine_Calf_Raise", "smith"), o("Standing_Dumbbell_Calf_Raise", "db"), home("Standing_Dumbbell_Calf_Raise", BAG))
 private val knee = listOf(o("Hanging_Leg_Raise", "pullup"), o("Ab_Crunch_Machine", "abm"), o("Knee_Hip_Raise_On_Parallel_Bars", "dips"), o("Reverse_Crunch"))
 private val crunch = listOf(o("Cable_Crunch", "cable"), o("Ab_Crunch_Machine", "abm"), o("Crunches"))
+private val cardio = listOf(o("Bicycling_Stationary", "bike"), o("Jogging_Treadmill", "treadmill"), o("Rowing_Stationary", "rower"), o("Stairmaster", "stepper"), o("Mountain_Climbers"))
 private val farmer = listOf(o("Farmers_Walk", "db"), home("Farmers_Walk", BAG))
 
 val SESSIONS: List<Pair<String, List<Slot>>> = listOf(
     ("Push" to listOf(Slot("incline", 3, 8, 10, incline), Slot("fly", 3, 10, 15, fly), Slot("ohp", 3, 8, 10, ohp), Slot("lateral", 4, 12, 15, lateral), Slot("pushdown", 3, 10, 15, pushdown), Slot("overhead", 2, 10, 12, overhead))),
     ("Pull" to listOf(Slot("pulldown", 3, 8, 12, pulldown), Slot("row", 3, 8, 12, row), Slot("mrow", 3, 10, 12, machineRow), Slot("rear", 3, 12, 15, rear), Slot("curl", 3, 8, 12, curl), Slot("preacher", 3, 10, 12, preacher), Slot("hammer", 3, 10, 12, hammer))),
-    ("Legs and core" to listOf(Slot("squat", 3, 8, 10, squat), Slot("press", 3, 10, 12, press), Slot("rdl", 3, 8, 10, rdl), Slot("legext", 3, 12, 15, legext), Slot("legcurl", 3, 10, 15, legcurl), Slot("calf", 3, 12, 15, calf), Slot("knee", 3, 8, 15, knee))),
+    ("Legs and core" to listOf(Slot("squat", 3, 8, 10, squat), Slot("press", 3, 10, 12, press), Slot("rdl", 3, 8, 10, rdl), Slot("legext", 3, 12, 15, legext), Slot("legcurl", 3, 10, 15, legcurl), Slot("calf", 3, 12, 15, calf), Slot("knee", 3, 8, 15, knee), Slot("cardio", 1, 10, 15, cardio, "minutes"))),
     ("Shoulders and arms" to listOf(Slot("ohp2", 3, 8, 10, ohp), Slot("lateral2", 4, 12, 15, lateral), Slot("revfly", 3, 12, 15, revfly), Slot("inclcurl", 3, 10, 12, inclcurl), Slot("tri", 3, 10, 12, tri), Slot("dip", 3, 8, 12, dip), Slot("wrist", 2, 12, 15, wrist))),
-    ("Upper and core" to listOf(Slot("bench", 3, 6, 10, bench), Slot("onearm", 3, 8, 12, onearm), Slot("shrug", 3, 10, 15, shrug), Slot("pushup", 2, 8, 20, listOf(o("Pushups"))), Slot("farmer", 3, 30, 40, farmer, "metres"), Slot("plank", 3, 30, 45, listOf(o("Plank")), "seconds"), Slot("crunch", 3, 12, 20, crunch))),
+    ("Upper and core" to listOf(Slot("bench", 3, 6, 10, bench), Slot("onearm", 3, 8, 12, onearm), Slot("shrug", 3, 10, 15, shrug), Slot("pushup", 2, 8, 20, listOf(o("Pushups"))), Slot("farmer", 3, 30, 40, farmer, "metres"), Slot("plank", 3, 30, 45, listOf(o("Plank")), "seconds"), Slot("crunch", 3, 12, 20, crunch), Slot("cardio2", 1, 10, 15, cardio, "minutes"))),
 )
 
 /** The gym shuts on the 2nd and 4th Saturday of every month. */
@@ -145,17 +146,22 @@ val EQUIPMENT = listOf(
     Triple("db", "Dumbbells", "Dumbbell_Bicep_Curl"), Triple("bb", "Barbell and plates", "Barbell_Curl"),
     Triple("ez", "EZ curl bar", "EZ-Bar_Curl"), Triple("bench", "Flat bench", "Dumbbell_Bench_Press"),
     Triple("incline", "Incline bench", "Incline_Dumbbell_Press"), Triple("rack", "Squat rack", "Barbell_Squat"),
-    Triple("smith", "Smith machine", "Smith_Machine_Squat"), Triple("cable", "Cable station", "Triceps_Pushdown"),
+    Triple("smith", "Smith / barbell squat machine", "Smith_Machine_Squat"), Triple("cable", "Cable station", "Triceps_Pushdown"),
     Triple("latpd", "Lat pulldown", "Wide-Grip_Lat_Pulldown"), Triple("row", "Seated row", "Seated_Cable_Rows"),
     Triple("pullup", "Pull-up bar", "Pullups"), Triple("dips", "Dip bars", "Dips_-_Triceps_Version"),
     Triple("chestm", "Chest press machine", "Machine_Bench_Press"), Triple("shoulderm", "Shoulder press machine", "Machine_Shoulder_Military_Press"),
-    Triple("pecdeck", "Rear delt / pec deck", "Reverse_Machine_Flyes"), Triple("legpress", "Leg press", "Leg_Press"),
+    Triple("pecdeck", "Pec fly / rear delt machine", "Reverse_Machine_Flyes"), Triple("legpress", "Leg press", "Leg_Press"),
     Triple("calfm", "Calf raise machine", "Standing_Calf_Raises"),
     Triple("legext", "Leg extension", "Leg_Extensions"), Triple("legcurl", "Leg curl", "Lying_Leg_Curls"),
     Triple("hack", "Hack squat", "Hack_Squat"), Triple("rowm", "Row machine", "Leverage_Iso_Row"),
     Triple("curlm", "Biceps curl machine", "Machine_Bicep_Curl"), Triple("tricm", "Triceps extension machine", "Machine_Triceps_Extension"),
     Triple("abm", "Ab crunch machine", "Ab_Crunch_Machine"),
+    Triple("bike", "Exercise bike", "Bicycling_Stationary"), Triple("treadmill", "Treadmill", "Jogging_Treadmill"),
+    Triple("rower", "Rowing machine", "Rowing_Stationary"), Triple("stepper", "Stair stepper", "Stairmaster"),
 )
+
+/** What the gym has, as ticked in "My gym". Used once, so existing installs match too. */
+const val MY_GYM = "legext,legcurl,curlm,chestm,pullup,pecdeck,shoulderm,legpress,calfm,abm,smith,db,bike,treadmill,rower,stepper"
 
 val FOODS = foods("""Roti, 1|110|3|20|2
 Rice, 1 katori|195|4|43|0

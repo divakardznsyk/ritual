@@ -99,6 +99,14 @@ fun gymCheck() {
         val ids = slots.map { it.pick(EQUIPMENT.map { e -> e.first }.toSet(), null, first).id }
         check(ids.size == ids.toSet().size) { "$name $ids" }
     }
+    // this gym: no bench, cable or lat pulldown, so nothing in any session may need them, and no repeats
+    val mine = MY_GYM.split(",").toSet()
+    check(mine.all { k -> EQUIPMENT.any { it.first == k } })
+    for (first in listOf(false, true)) SESSIONS.forEach { (name, slots) ->
+        val picks = slots.map { it.pick(mine, null, first) }
+        check(picks.map { it.id }.let { it.size == it.toSet().size }) { "$name ${picks.map { it.id }}" }
+        check(picks.none { p -> p.needs.any { it in setOf("bench", "incline", "cable", "latpd", "row", "rack", "bb") } }) { "$name needs gear this gym lacks" }
+    }
     // the sessions are long enough to be worth the trip
     check(SESSIONS.all { it.second.size >= 6 })
 }

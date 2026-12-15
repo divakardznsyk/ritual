@@ -16,7 +16,10 @@ class Store(context: Context) {
     val today = mutableStateOf(LocalDate.now())
     val score = derivedStateOf { computeScore(baseStats(this["quiz"]), map.keys.toList(), waterGoal, stepGoal) { this[it] } }
 
-    init { applyTheme() }
+    init {
+        applyTheme()
+        if (this["gym"] == null) { this["equip"] = MY_GYM; this["gym"] = "1" }
+    }
 
     operator fun get(k: String): String? = map[k]
     operator fun set(k: String, v: String?) {
