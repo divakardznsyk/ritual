@@ -96,7 +96,7 @@ fun Workout(s: Store, open: (String) -> Unit) {
     if (picking) GymDays(s) { picking = false }
 
     val logs = sets(s["sets:$today"])
-    val picks = day.second.map { it to it.pick(s.equipment, s["swap:${it.key}"], s.machinesFirst) }
+    val picks = s.picks(day.second)
     val planned = day.second.sumOf { plannedSets(it, s.start, today) }
     val done = picks.sumOf { (slot, o) -> minOf(logs.count { it.ex == o.id }, plannedSets(slot, s.start, today)) }
     Panel {
@@ -158,8 +158,7 @@ private fun GymDays(s: Store, close: () -> Unit) {
 fun ExerciseScreen(s: Store, dow: DayOfWeek, key: String, moveTo: (String) -> Unit, close: () -> Unit) {
     val today = s.today.value
     val exercises = rememberExercises()
-    val slot = s.plan.getValue(dow).second.first { it.key == key }
-    val option = slot.pick(s.equipment, s["swap:$key"], s.machinesFirst)
+    val (slot, option) = s.picks(s.plan.getValue(dow).second).first { it.first.key == key }
     val ex = exercises.getValue(option.id)
     val planned = plannedSets(slot, s.start, today)
     val logged = sets(s["sets:$today"]).filter { it.ex == option.id }
@@ -223,8 +222,7 @@ fun ExerciseScreen(s: Store, dow: DayOfWeek, key: String, moveTo: (String) -> Un
         if (how) ex.how.forEach { Small(it, Bone) }
     }
     if (nextKey != null) {
-        val next = s.plan.getValue(dow).second.first { it.key == nextKey }
-        val o = next.pick(s.equipment, s["swap:$nextKey"], s.machinesFirst)
+        val o = s.picks(s.plan.getValue(dow).second).first { it.first.key == nextKey }.second
         Panel(onClick = { moveTo("ex:$dow:$nextKey") }) {
             Item(exercises.getValue(o.id).name, "Up next", leading = { Photo(o.id, Modifier.size(56.dp)) }, trailing = { Glyph(R.drawable.i_chevron_right, Muted) })
         }

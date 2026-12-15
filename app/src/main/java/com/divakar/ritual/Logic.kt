@@ -29,8 +29,14 @@ data class Slot(val key: String, val sets: Int, val low: Int, val high: Int, val
     /** With `machinesFirst`, machines and cables come before dumbbells and bars, and home versions last. */
     fun available(have: Set<String>, machinesFirst: Boolean = false) =
         options.filter { have.containsAll(it.needs) }.let { list -> if (machinesFirst) list.sortedBy { it.rank() } else list }
-    fun pick(have: Set<String>, swap: String?, machinesFirst: Boolean = false): Option =
-        available(have, machinesFirst).let { a -> a.firstOrNull { it.id == swap } ?: a.first() }
+    fun pick(have: Set<String>, swap: String?, machinesFirst: Boolean = false, taken: Set<String> = emptySet()): Option =
+        available(have, machinesFirst).let { a -> a.firstOrNull { it.id == swap } ?: a.firstOrNull { it.id !in taken } ?: a.first() }
+}
+
+/** One exercise per slot. A slot skips what an earlier slot took, so a thin gym doesn't repeat one in a session. */
+fun pickDay(slots: List<Slot>, have: Set<String>, swap: (String) -> String?, machinesFirst: Boolean): List<Pair<Slot, Option>> {
+    val used = mutableSetOf<String>()
+    return slots.map { s -> s to s.pick(have, swap(s.key), machinesFirst, used).also { used += it.id } }
 }
 
 private val FREE_WEIGHTS = setOf("db", "bb", "ez")
@@ -47,7 +53,7 @@ private val ohp = listOf(o("Dumbbell_Shoulder_Press", "db"), o("Machine_Shoulder
 private val lateral = listOf(o("Side_Lateral_Raise", "db"), o("Cable_Seated_Lateral_Raise", "cable"), home("Side_Lateral_Raise", BOTTLE))
 private val pushdown = listOf(o("Triceps_Pushdown", "cable"), o("Tricep_Dumbbell_Kickback", "db"), o("Bench_Dips", "bench"), o("Incline_Push-Up_Close-Grip"))
 private val overhead = listOf(o("Cable_Rope_Overhead_Triceps_Extension", "cable"), o("Standing_Dumbbell_Triceps_Extension", "db"), o("Standing_Overhead_Barbell_Triceps_Extension", "bb"), o("Push-Ups_-_Close_Triceps_Position"))
-private val pulldown = listOf(o("Wide-Grip_Lat_Pulldown", "latpd"), o("Close-Grip_Front_Lat_Pulldown", "latpd"), o("Underhand_Cable_Pulldowns", "latpd"), o("Pullups", "pullup"), o("Inverted_Row", "smith"), home("Bent_Over_Two-Dumbbell_Row", BAG))
+private val pulldown = listOf(o("Wide-Grip_Lat_Pulldown", "latpd"), o("Close-Grip_Front_Lat_Pulldown", "latpd"), o("Underhand_Cable_Pulldowns", "latpd"), o("Pullups", "pullup"), o("Inverted_Row", "smith"), home("Inverted_Row", "No machine ticked for this: rows under a sturdy table"))
 private val row = listOf(o("Seated_Cable_Rows", "row"), o("Bent_Over_Two-Dumbbell_Row", "db"), o("Bent_Over_Barbell_Row", "bb"), o("Inverted_Row", "smith"), home("Bent_Over_Two-Dumbbell_Row", BAG))
 private val machineRow = listOf(o("Leverage_Iso_Row", "rowm"), o("Leverage_High_Row", "rowm"), o("Lying_T-Bar_Row", "rowm"), o("One-Arm_Dumbbell_Row", "db"), o("Straight-Arm_Pulldown", "cable"), o("Superman"))
 private val rear = listOf(o("Face_Pull", "cable"), o("Reverse_Machine_Flyes", "pecdeck"), o("Reverse_Flyes", "db", "incline"), o("Seated_Bent-Over_Rear_Delt_Raise", "db"), home("Seated_Bent-Over_Rear_Delt_Raise", BOTTLE))
@@ -59,7 +65,7 @@ private val inclcurl = listOf(o("Incline_Dumbbell_Curl", "db", "incline"), o("Du
 private val tri = listOf(o("Triceps_Pushdown_-_Rope_Attachment", "cable"), o("Machine_Triceps_Extension", "tricm"), o("Lying_Triceps_Press", "ez", "bench"), o("Reverse_Grip_Triceps_Pushdown", "cable"), o("Push-Ups_-_Close_Triceps_Position"))
 private val dip = listOf(o("Dips_-_Triceps_Version", "dips"), o("Triceps_Pushdown", "cable"), o("Bench_Dips", "bench"), o("Incline_Push-Up_Close-Grip"))
 private val wrist = listOf(o("Palms-Up_Barbell_Wrist_Curl_Over_A_Bench", "bb", "bench"), o("Seated_Dumbbell_Palms-Up_Wrist_Curl", "db"), home("Seated_Dumbbell_Palms-Up_Wrist_Curl", BOTTLE))
-private val bench = listOf(o("Barbell_Bench_Press_-_Medium_Grip", "bb", "bench", "rack"), o("Dumbbell_Bench_Press", "db", "bench"), o("Machine_Bench_Press", "chestm"), o("Leverage_Chest_Press", "chestm"), o("Smith_Machine_Bench_Press", "smith", "bench"), o("Standing_Cable_Chest_Press", "cable"), o("Pushups"))
+private val bench = listOf(o("Barbell_Bench_Press_-_Medium_Grip", "bb", "bench", "rack"), o("Dumbbell_Bench_Press", "db", "bench"), o("Machine_Bench_Press", "chestm"), o("Leverage_Chest_Press", "chestm"), o("Smith_Machine_Bench_Press", "smith", "bench"), o("Standing_Cable_Chest_Press", "cable"), o("Incline_Push-Up_Wide"))
 private val onearm = listOf(o("One-Arm_Dumbbell_Row", "db"), o("Seated_Cable_Rows", "row"), o("Seated_One-arm_Cable_Pulley_Rows", "cable"), home("One-Arm_Dumbbell_Row", BAG))
 private val shrug = listOf(o("Dumbbell_Shrug", "db"), o("Cable_Shrugs", "cable"), o("Smith_Machine_Behind_the_Back_Shrug", "smith"), home("Dumbbell_Shrug", BAG))
 private val squat = listOf(o("Barbell_Squat", "bb", "rack"), o("Hack_Squat", "hack"), o("Smith_Machine_Squat", "smith"), o("Goblet_Squat", "db"), o("Bodyweight_Squat"))

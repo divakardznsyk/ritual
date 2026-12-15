@@ -34,6 +34,7 @@ class Store(context: Context) {
     val plan get() = week(this["gymDays"])
     /** Today's session, or null on a rest day or when the gym is closed. */
     fun sessionOn(d: LocalDate) = trainDay(plan.keys, d)?.let { plan[it] }
+    fun picks(slots: List<Slot>) = pickDay(slots, equipment, { this["swap:$it"] }, machinesFirst)
     /** On by default: machines and cables before dumbbells and bars. */
     val machinesFirst get() = this["freeWeights"] != "1"
 }

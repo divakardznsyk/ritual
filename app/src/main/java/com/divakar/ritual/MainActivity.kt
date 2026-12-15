@@ -95,7 +95,7 @@ private fun Onboarding(s: Store) {
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         key(step) { Page(Modifier.weight(1f)) {
             when (step) {
-                0 -> { Big("What's in your gym", 40); Small("Tick every machine and weight you can use. Your workouts are built from these"); Machines(s) }
+                0 -> { Big("What's in your gym", 40); Machines(s) }
                 1 -> {
                     Big("Which 5 days do you train?", 40)
                     Small("The gym is shut on the 2nd and 4th Saturday. Saturday's workout then moves to Sunday if Sunday isn't a gym day")

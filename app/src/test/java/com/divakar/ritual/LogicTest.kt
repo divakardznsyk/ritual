@@ -61,6 +61,11 @@ fun gymCheck() {
         check(picks.map { it.id }.let { it.size == it.toSet().size }) { "$name ${picks.map { it.id }}" }
         check(picks.none { p -> p.needs.any { it in setOf("bench", "incline", "cable", "latpd", "row", "rack", "bb") } }) { "$name needs gear this gym lacks" }
     }
+    // a thin gym must not repeat an exercise either: nothing ticked, dumbbells only, dumbbells and a leg press
+    for (have in listOf(emptySet(), setOf("db"), setOf("db", "legpress"))) for (first in listOf(false, true)) SESSIONS.forEach { (name, slots) ->
+        val ids = pickDay(slots, have, { null }, first).map { it.second.id }
+        check(ids.size == ids.toSet().size) { "$have $name $ids" }
+    }
     // the sessions are long enough to be worth the trip
     check(SESSIONS.all { it.second.size >= 6 })
 }
