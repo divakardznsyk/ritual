@@ -5,7 +5,7 @@ up
 tap Change gym days
 shot 12-gym-days
 tap Cancel
-tap Mon
+tap Tue
 shot 12b-push
 up
 tap Leverage Incline Chest Press

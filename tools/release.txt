@@ -1,4 +1,5 @@
-shot r0-gym
+shot r0-intro
+tap Next
 tap Dumbbells
 tap Leg press
 shot r1-gym-ticked
@@ -8,5 +9,11 @@ tap Next
 shot r3-free-weights
 tap Start
 shot r4-workout
+scroll
+shot r4b-workout-more
+up
 tap My gym's machines
-shot r5-machines
+scroll
+scroll
+scroll
+shot r5-version

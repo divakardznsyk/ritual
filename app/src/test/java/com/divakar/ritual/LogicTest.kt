@@ -12,7 +12,7 @@ fun selfCheck(assets: File) {
     val all = SESSIONS.flatMap { it.second }
     assertEquals((1..5).map { java.time.DayOfWeek.of(it) }, week(null).keys.toList())
     assertEquals(week(null), week("1,1,9"))
-    assertEquals("Upper and core", week("1,2,3,4,7")[java.time.DayOfWeek.SUNDAY]?.first)
+    assertEquals("Shoulders and arms", week("1,2,3,4,7")[java.time.DayOfWeek.SUNDAY]?.first)
     // every slot works with an empty gym, and every exercise has a photo
     all.forEach { it.pick(emptySet(), null) }
     (all.flatMap { s -> s.options.map { it.id } } + EQUIPMENT.map { it.third }).forEach {
@@ -40,7 +40,7 @@ fun gymCheck() {
     assertEquals(java.time.DayOfWeek.MONDAY, trainDay(plan, sat(14)))
 
     // machines first: machines, then dumbbells and bars, then home versions; never changes what is available
-    val slot = SESSIONS.first { it.first == "Push" }.second.first { it.key == "incline" }
+    val slot = SESSIONS.first { it.first == "Chest and shoulders" }.second.first { it.key == "incline" }
     val gym = setOf("db", "bb", "incline", "rack", "chestm", "smith", "cable")
     assertEquals("Incline_Dumbbell_Press", slot.pick(gym, null).id)
     assertEquals("Smith_Machine_Incline_Bench_Press", slot.pick(gym, null, true).id)
@@ -50,14 +50,14 @@ fun gymCheck() {
 
     // with the whole gym ticked, no exercise appears twice in one session, in either order
     for (first in listOf(false, true)) SESSIONS.forEach { (name, slots) ->
-        val ids = slots.map { it.pick(EQUIPMENT.map { e -> e.first }.toSet(), null, first).id }
+        val ids = pickDay(slots, EQUIPMENT.map { e -> e.first }.toSet(), { null }, first).map { it.second.id }
         check(ids.size == ids.toSet().size) { "$name $ids" }
     }
     // this gym: no bench, cable or lat pulldown, so nothing in any session may need them, and no repeats
     val mine = "legext,legcurl,curlm,chestm,pullup,pecdeck,shoulderm,legpress,calfm,abm,smith,db,bike,treadmill,rower,stepper".split(",").toSet()
     check(mine.all { k -> EQUIPMENT.any { it.first == k } })
     for (first in listOf(false, true)) SESSIONS.forEach { (name, slots) ->
-        val picks = slots.map { it.pick(mine, null, first) }
+        val picks = pickDay(slots, mine, { null }, first).map { it.second }
         check(picks.map { it.id }.let { it.size == it.toSet().size }) { "$name ${picks.map { it.id }}" }
         check(picks.none { p -> p.needs.any { it in setOf("bench", "incline", "cable", "latpd", "row", "rack", "bb") } }) { "$name needs gear this gym lacks" }
     }
@@ -66,6 +66,7 @@ fun gymCheck() {
         val ids = pickDay(slots, have, { null }, first).map { it.second.id }
         check(ids.size == ids.toSet().size) { "$have $name $ids" }
     }
-    // the sessions are long enough to be worth the trip
-    check(SESSIONS.all { it.second.size >= 6 })
+    // quick sessions: 5 or 6 exercises of 2 sets each, and every slot key is unique so a swap never leaks into another session
+    check(SESSIONS.all { it.second.size in 5..6 && it.second.all { s -> s.sets == 2 } })
+    check(SESSIONS.flatMap { it.second }.map { it.key }.let { it.size == it.toSet().size })
 }

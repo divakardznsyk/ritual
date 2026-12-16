@@ -45,8 +45,13 @@ def up():
 
 os.makedirs("shots", exist_ok=True)
 release = len(sys.argv) > 2  # second argument: smoke-test a release APK, which can't be seeded
+old = sys.argv[3] if len(sys.argv) > 3 else None  # third: an older APK to install and use first, so the new one updates it in place
 if release: subprocess.run(["adb", "uninstall", PKG], capture_output=True)
 adb("logcat", "-c")
+if old:
+    adb("install", "-r", old); launch()
+    for label in ("Next", "Next", "Next", "Next", "Start"): tap(label)  # the old build's 5-step setup
+    shot("u0-old-app")
 adb("install", "-r", sys.argv[2] if release else "app/build/outputs/apk/debug/app-debug.apk")
 launch()
 if not release: shot("00-onboarding"); seed(); launch()
@@ -57,4 +62,4 @@ for line in open(sys.argv[1]).read().split("\n"):
     elif cmd == "scroll": scroll()
     elif cmd == "up": up()
     elif cmd == "back": adb("shell", "input", "keyevent", "4"); time.sleep(1.5)
-open("shots/logcat-release.txt" if release else "shots/logcat.txt", "wb").write(adb("logcat", "-d", "-s", "AndroidRuntime:E"))
+open("shots/logcat-update.txt" if old else "shots/logcat-release.txt" if release else "shots/logcat.txt", "wb").write(adb("logcat", "-d", "-s", "AndroidRuntime:E"))

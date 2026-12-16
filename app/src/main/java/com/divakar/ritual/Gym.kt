@@ -117,7 +117,7 @@ fun Workout(s: Store, open: (String) -> Unit) {
         val count = logs.count { it.ex == option.id }
         Panel(onClick = { open("ex:$shown:${slot.key}") }) {
             Item(
-                exercises.getValue(option.id).name, "$n sets · ${slot.low}–${slot.high} ${slot.unit}",
+                exercises.getValue(option.id).name, slot.target(n),
                 leading = { Photo(option.id, Modifier.size(64.dp)) },
                 trailing = {
                     if (count >= n) Glyph(R.drawable.i_check, Blood, 24.dp, "Done")
@@ -175,7 +175,7 @@ fun ExerciseScreen(s: Store, dow: DayOfWeek, key: String, moveTo: (String) -> Un
     }
     Photo(option.id, Modifier.fillMaxWidth().aspectRatio(1.6f))
     Big(ex.name, 32)
-    Small("$planned sets · ${slot.low}–${slot.high} ${slot.unit} · 90 s rest")
+    Small("${slot.target(planned)} · 90 s rest")
     option.note?.let { Small(it, Bone) }
     if (suggestion != null && last.isNotEmpty() && suggestion > last.maxOf { it.kg }) Small("You hit every rep last time. Try $suggestion kg", Blood)
 

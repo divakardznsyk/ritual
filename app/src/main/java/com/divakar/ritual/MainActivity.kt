@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -68,7 +69,7 @@ private fun Home(s: Store) {
             Page(Modifier.fillMaxSize()) {
                 val argument = page.substringAfter(':', "")
                 when (page.substringBefore(':')) {
-                    "machines" -> { Header("My gym", back = back); FreeWeights(s); Machines(s) }
+                    "machines" -> { Header("My gym", back = back); FreeWeights(s); Machines(s); Small("Ritual " + LocalContext.current.let { it.packageManager.getPackageInfo(it.packageName, 0).versionName }) }
                     "ex" -> ExerciseScreen(s, DayOfWeek.valueOf(argument.substringBefore(':')), argument.substringAfter(':'), { over = it }, back)
                     else -> Workout(s) { over = it }
                 }
@@ -95,8 +96,13 @@ private fun Onboarding(s: Store) {
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         key(step) { Page(Modifier.weight(1f)) {
             when (step) {
-                0 -> { Big("What's in your gym", 40); Machines(s) }
-                1 -> {
+                0 -> {
+                    Big("Built for a V-taper", 40)
+                    Body("Wide back and shoulders over a narrow waist.")
+                    Small("5 short sessions a week, 2 sets to failure on each exercise, about 35 minutes. No heavy ab work, it widens the waist. Next: your gym, your days, and how you like to lift")
+                }
+                1 -> { Big("What's in your gym", 40); Machines(s) }
+                2 -> {
                     Big("Which 5 days do you train?", 40)
                     Small("The gym is shut on the 2nd and 4th Saturday. Saturday's workout then moves to Sunday if Sunday isn't a gym day")
                     DayOfWeek.values().forEach { k ->
@@ -107,10 +113,10 @@ private fun Onboarding(s: Store) {
                 else -> { Big("Free weights", 40); Small("Dumbbell and barbell moves are harder to learn. Pick what the plan should lean on. You can change it later in My gym"); FreeWeights(s) }
             }
         } }
-        val ready = step != 1 || days.size == 5
-        Pill(if (step < 2) (if (ready) "Next" else "${days.size} of 5 days") else "Start", Modifier.fillMaxWidth().padding(16.dp), primary = ready) {
+        val ready = step != 2 || days.size == 5
+        Pill(if (step < 3) (if (ready) "Next" else "${days.size} of 5 days") else "Start", Modifier.fillMaxWidth().padding(16.dp), primary = ready) {
             if (!ready) return@Pill
-            if (step < 2) step++ else {
+            if (step < 3) step++ else {
                 s["gymDays"] = days.sorted().joinToString(",")
                 s["start"] = s.today.value.toString()
             }

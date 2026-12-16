@@ -13,6 +13,9 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.10.2" }
+      - name: Fetch the previous release, to test updating over it
+        run: gh release download build-7 -p ritual.apk -O old.apk
+        env: { GH_TOKEN: "${{ github.token }}" }
       - run: gradle testDebugUnitTest assembleDebug assembleRelease --no-daemon
       - name: Enable KVM
         run: |
@@ -27,6 +30,7 @@ jobs:
           script: |
             python3 tools/shots.py tools/steps.txt
             python3 tools/shots.py tools/release.txt app/build/outputs/apk/release/app-release.apk
+            python3 tools/shots.py tools/update.txt app/build/outputs/apk/release/app-release.apk old.apk
       - name: Publish screenshots
         run: |
           cd shots && git init -q && git add . && git -c user.name=ci -c user.email=ci@local commit -qm shots

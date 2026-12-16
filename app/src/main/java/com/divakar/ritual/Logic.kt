@@ -79,13 +79,17 @@ private val crunch = listOf(o("Cable_Crunch", "cable"), o("Ab_Crunch_Machine", "
 private val cardio = listOf(o("Bicycling_Stationary", "bike"), o("Jogging_Treadmill", "treadmill"), o("Rowing_Stationary", "rower"), o("Stairmaster", "stepper"), o("Mountain_Climbers"))
 private val farmer = listOf(o("Farmers_Walk", "db"), home("Farmers_Walk", BAG))
 
+/** V-taper: wide lats and side delts, upper chest, small waist. Two sets to failure each, about 35 minutes. No weighted ab or oblique work, it thickens the waist. */
 val SESSIONS: List<Pair<String, List<Slot>>> = listOf(
-    ("Push" to listOf(Slot("incline", 3, 8, 10, incline), Slot("fly", 3, 10, 15, fly), Slot("ohp", 3, 8, 10, ohp), Slot("lateral", 4, 12, 15, lateral), Slot("pushdown", 3, 10, 15, pushdown), Slot("overhead", 2, 10, 12, overhead))),
-    ("Pull" to listOf(Slot("pulldown", 3, 8, 12, pulldown), Slot("row", 3, 8, 12, row), Slot("mrow", 3, 10, 12, machineRow), Slot("rear", 3, 12, 15, rear), Slot("curl", 3, 8, 12, curl), Slot("preacher", 3, 10, 12, preacher), Slot("hammer", 3, 10, 12, hammer))),
-    ("Legs and core" to listOf(Slot("squat", 3, 8, 10, squat), Slot("press", 3, 10, 12, press), Slot("rdl", 3, 8, 10, rdl), Slot("legext", 3, 12, 15, legext), Slot("legcurl", 3, 10, 15, legcurl), Slot("calf", 3, 12, 15, calf), Slot("knee", 3, 8, 15, knee), Slot("cardio", 1, 10, 15, cardio, "minutes"))),
-    ("Shoulders and arms" to listOf(Slot("ohp2", 3, 8, 10, ohp), Slot("lateral2", 4, 12, 15, lateral), Slot("revfly", 3, 12, 15, revfly), Slot("inclcurl", 3, 10, 12, inclcurl), Slot("tri", 3, 10, 12, tri), Slot("dip", 3, 8, 12, dip), Slot("wrist", 2, 12, 15, wrist))),
-    ("Upper and core" to listOf(Slot("bench", 3, 6, 10, bench), Slot("onearm", 3, 8, 12, onearm), Slot("shrug", 3, 10, 15, shrug), Slot("pushup", 2, 8, 20, listOf(o("Pushups"))), Slot("farmer", 3, 30, 40, farmer, "metres"), Slot("plank", 3, 30, 45, listOf(o("Plank")), "seconds"), Slot("crunch", 3, 12, 20, crunch), Slot("cardio2", 1, 10, 15, cardio, "minutes"))),
+    ("Back width" to listOf(Slot("pulldown", 2, 8, 12, pulldown), Slot("row", 2, 8, 12, row), Slot("onearm", 2, 8, 12, onearm), Slot("rear", 2, 12, 15, rear), Slot("lateral", 2, 12, 20, lateral), Slot("curl", 2, 8, 12, curl))),
+    ("Chest and shoulders" to listOf(Slot("incline", 2, 8, 12, incline), Slot("fly", 2, 10, 15, fly), Slot("ohp", 2, 8, 12, ohp), Slot("lateral2", 2, 12, 20, lateral), Slot("pushdown", 2, 10, 15, pushdown))),
+    ("Legs and waist" to listOf(Slot("squat", 2, 8, 12, squat), Slot("press", 2, 10, 15, press), Slot("legext", 2, 12, 15, legext), Slot("legcurl", 2, 10, 15, legcurl), Slot("calf", 2, 12, 20, calf), Slot("knee", 2, 10, 15, knee))),
+    ("Lats and rear delts" to listOf(Slot("pulldown2", 2, 8, 12, pulldown), Slot("mrow", 2, 10, 12, machineRow), Slot("revfly", 2, 12, 15, revfly), Slot("lateral3", 2, 12, 20, lateral), Slot("hammer", 2, 10, 12, hammer))),
+    ("Shoulders and arms" to listOf(Slot("ohp2", 2, 8, 12, ohp), Slot("lateral4", 2, 12, 20, lateral), Slot("preacher", 2, 10, 12, preacher), Slot("tri", 2, 10, 12, tri), Slot("inclcurl", 2, 10, 12, inclcurl))),
 )
+
+/** "2 sets to failure · 8–12 reps": the last rep is the one you can't finish with clean form. */
+fun Slot.target(n: Int) = if (unit == "reps") "$n sets to failure · $low–$high reps" else "$n sets · $low–$high $unit"
 
 /** The gym shuts on the 2nd and 4th Saturday of every month. */
 fun gymClosed(d: LocalDate) = d.dayOfWeek == SATURDAY && (d.dayOfMonth - 1) / 7 in setOf(1, 3)

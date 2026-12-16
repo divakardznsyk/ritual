@@ -1,0 +1,6 @@
+shot u1-after-update
+tap Next
+tap Next
+tap Next
+tap Start
+shot u2-workout
