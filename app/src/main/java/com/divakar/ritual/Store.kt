@@ -31,10 +31,12 @@ class Store(context: Context) {
 
     val equipment: Set<String> get() = this["equip"]?.split(",")?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
     val start: LocalDate get() = this["start"]?.let(LocalDate::parse) ?: today.value
-    val plan get() = week(this["gymDays"])
-    /** Today's session, or null on a rest day or when the gym is closed. */
-    fun sessionOn(d: LocalDate) = trainDay(plan.keys, d)?.let { plan[it] }
-    fun picks(slots: List<Slot>) = pickDay(slots, equipment, { this["swap:$it"] }, machinesFirst)
+    val days get() = gymDays(this["gymDays"])
+    /** Session number for `d`, today or later: the next one in order after the last you trained. */
+    fun sessionAt(d: LocalDate) = sessionIndex(
+        keys("done:").associate { LocalDate.parse(it.removePrefix("done:")) to (this[it]?.toIntOrNull() ?: 0) }, today.value, d, days,
+    )
+    fun picks(slots: List<Slot>) = pickDay(slots, equipment, { this["swap:$it"] }, machinesFirst, today.value.toEpochDay().toInt())
     /** On by default: machines and cables before dumbbells and bars. */
     val machinesFirst get() = this["freeWeights"] != "1"
 }

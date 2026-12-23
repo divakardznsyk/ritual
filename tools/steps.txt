@@ -2,22 +2,18 @@ shot 10-workout
 scroll
 shot 11-workout-more
 up
+tap Before you lift
+shot 12-stretch
+tap Before you lift
 tap Change gym days
-shot 12-gym-days
+shot 13-gym-days
 tap Cancel
-tap Tue
-shot 12b-push
-up
-tap Leverage Incline Chest Press
-shot 13-exercise
+tap Machine Bicep Curl
+shot 14-exercise-overload
 tap Log set 1
-shot 14-set-logged
+shot 15-set-logged
 back
 tap My gym's machines
-shot 15-machines
-tap Dumbbells first
-shot 16-free-weights
-scroll
-shot 17-machines-more
+shot 16-machines
 back
-shot 18-workout-after
+shot 17-workout-after

@@ -9,8 +9,9 @@ def seed():
     # "fresh" marks the one-time wipe as done, otherwise the app clears everything seeded here
     d = {"fresh": "workout1", "start": day(20), "gymDays": "1,2,3,4,5",
          "equip": "legext,legcurl,curlm,chestm,pullup,pecdeck,shoulderm,legpress,calfm,abm,smith,db,bike,treadmill,rower,stepper"}
-    for n in (7, 3):
-        d[f"sets:{day(n)}"] = "\n".join(f"Incline_Dumbbell_Press|{10 if n == 7 else 12.5}|10" for _ in range(3))
+    # session 0 was done two days ago, so today is session 1; the curls hit the top rep (15), so the app should suggest 22.5 kg
+    d[f"done:{day(2)}"] = "0"
+    d[f"sets:{day(2)}"] = "\n".join(["Incline_Dumbbell_Press|12.5|10"] * 2 + ["Machine_Bicep_Curl|20|15"] * 2)
     esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "&#10;")
     xml = "<?xml version='1.0' encoding='utf-8'?><map>" + "".join(f'<string name="{esc(k)}">{esc(v)}</string>' for k, v in d.items()) + "</map>"
     adb("shell", f"run-as {PKG} sh -c 'mkdir -p shared_prefs && cat > shared_prefs/ritual.xml'", input=xml.encode())

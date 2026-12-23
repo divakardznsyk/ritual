@@ -55,7 +55,7 @@ private fun Page(modifier: Modifier = Modifier, content: @Composable ColumnScope
     verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
 )
 
-/** `over` is the screen above the workout: "machines" or "ex:<day>:<slot>". */
+/** `over` is the screen above the workout: "machines" or "ex:<session>:<slot>". */
 @Composable
 private fun Home(s: Store) {
     var over by rememberSaveable { mutableStateOf("") }
@@ -70,7 +70,7 @@ private fun Home(s: Store) {
                 val argument = page.substringAfter(':', "")
                 when (page.substringBefore(':')) {
                     "machines" -> { Header("My gym", back = back); FreeWeights(s); Machines(s); Small("Ritual " + LocalContext.current.let { it.packageManager.getPackageInfo(it.packageName, 0).versionName }) }
-                    "ex" -> ExerciseScreen(s, DayOfWeek.valueOf(argument.substringBefore(':')), argument.substringAfter(':'), { over = it }, back)
+                    "ex" -> ExerciseScreen(s, argument.substringBefore(':').toInt(), argument.substringAfter(':'), { over = it }, back)
                     else -> Workout(s) { over = it }
                 }
             }
@@ -91,15 +91,15 @@ private fun FreeWeights(s: Store) {
 @Composable
 private fun Onboarding(s: Store) {
     var step by rememberSaveable { mutableIntStateOf(0) }
-    var days by rememberSaveable { mutableStateOf(s.plan.keys.map { it.value }) }
+    var days by rememberSaveable { mutableStateOf(s.days.map { it.value }) }
     BackHandler(step > 0) { step-- }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         key(step) { Page(Modifier.weight(1f)) {
             when (step) {
                 0 -> {
-                    Big("Built for a V-taper", 40)
-                    Body("Wide back and shoulders over a narrow waist.")
-                    Small("5 short sessions a week, 2 sets to failure on each exercise, about 35 minutes. No heavy ab work, it widens the waist. Next: your gym, your days, and how you like to lift")
+                    Big("Built to show in a T-shirt", 40)
+                    Body("Chest, arms and abs, with one back day and one leg day.")
+                    Small("5 sessions a week: stretch, then 2 sets to failure on each exercise, then a 10–15 minute cardio finisher. Miss a day and the next gym day does that workout. The app tells you when to add weight. Keep eating enough: muscle needs food, and the cardio here is short on purpose. Next: your gym, your days, and how you like to lift")
                 }
                 1 -> { Big("What's in your gym", 40); Machines(s) }
                 2 -> {
