@@ -7,11 +7,16 @@ def adb(*a, **k): return subprocess.run(["adb", *a], check=True, capture_output=
 def seed():
     day = lambda n: (dt.date.fromisoformat(adb("shell", "date +%F").decode().strip()) - dt.timedelta(n)).isoformat()
     # "fresh" marks the one-time wipe as done, otherwise the app clears everything seeded here
-    d = {"fresh": "workout1", "start": day(20), "gymDays": "1,2,3,4,5",
+    d = {"fresh": "workout1", "start": day(20), "gymDays": "1,2,3,4",
          "equip": "legext,legcurl,curlm,chestm,pullup,pecdeck,shoulderm,legpress,calfm,abm,smith,db,bike,treadmill,rower,stepper"}
-    # session 0 was done two days ago, so today is session 1; the curls hit the top rep (15), so the app should suggest 22.5 kg
-    d[f"done:{day(2)}"] = "0"
-    d[f"sets:{day(2)}"] = "\n".join(["Incline_Dumbbell_Press|12.5|10"] * 2 + ["Machine_Bicep_Curl|20|15"] * 2)
+    # Legs and abs (session 2) was done two days ago, so today is Back and cardio, which was last done five days ago
+    def log(n, session, *rows):
+        d[f"done:{day(n)}"] = str(session)
+        d[f"sets:{day(n)}"] = "\n".join(f"{ex}|{kg}|{reps}" for ex, kg, reps in rows for _ in range(2))
+    log(5, 3, ("Pullups", 0, 8), ("Bent_Over_Two-Dumbbell_Row", 10, 12), ("One-Arm_Dumbbell_Row", 12.5, 12), ("Dumbbell_Shrug", 15, 12), ("Walking_Treadmill", 0, 20))
+    log(4, 0, ("Machine_Bench_Press", 35, 10), ("Dumbbell_Shoulder_Press", 12.5, 10), ("Butterfly", 30, 12), ("Dumbbell_Bicep_Curl", 10, 12), ("Side_Lateral_Raise", 5, 15), ("Tricep_Dumbbell_Kickback", 5, 12))
+    log(3, 1, ("One-Arm_Dumbbell_Row", 15, 12), ("Leverage_Incline_Chest_Press", 20, 10), ("Hammer_Curls", 10, 12))
+    log(2, 2, ("Smith_Machine_Squat", 40, 10), ("Stiff-Legged_Dumbbell_Deadlift", 15, 10), ("Dumbbell_Lunges", 10, 12), ("Hanging_Leg_Raise", 0, 12))
     esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "&#10;")
     xml = "<?xml version='1.0' encoding='utf-8'?><map>" + "".join(f'<string name="{esc(k)}">{esc(v)}</string>' for k, v in d.items()) + "</map>"
     adb("shell", f"run-as {PKG} sh -c 'mkdir -p shared_prefs && cat > shared_prefs/ritual.xml'", input=xml.encode())

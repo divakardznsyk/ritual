@@ -17,18 +17,48 @@ fun sets(s: String?) = lines(s).mapNotNull { l ->
     if (kg != null && r != null) SetLog(a[0], kg, r) else null
 }
 
-/** Add 2.5 kg once every planned set of the last session reached the top of the range. */
-fun suggestKg(last: List<SetLog>, planned: Int, top: Int): Float? {
-    if (last.isEmpty()) return null
-    val best = last.maxOf { it.kg }
-    return if (best > 0 && last.size >= planned && last.all { it.reps >= top }) best + 2.5f else best
+fun kgText(v: Float) = if (v % 1f == 0f) v.toInt().toString() else v.toString()
+
+/** "20×15 · 20×14": kg × reps for each set. */
+fun setsText(l: List<SetLog>) = l.joinToString(" · ") { "${kgText(it.kg)}×${it.reps}" }
+
+/** "22.5 kg × 8+" for a weighted lift, "Bodyweight × 8+" for a bodyweight one. */
+fun Next.text() = (if (kg == 0f) "Bodyweight" else "${kgText(kg)} kg") + " × $reps+"
+
+/** What you did last time: sets for a lift, minutes for cardio. */
+fun lastText(slot: Slot, last: List<SetLog>) = if (slot.unit == "reps") setsText(last) else "${last.sumOf { it.reps }} ${slot.unit}"
+
+/** What to aim for in the next session of a lift: this much weight for at least this many reps. */
+data class Next(val kg: Float, val reps: Int, val why: String)
+
+/**
+ * Double progression on the last session's top weight. Every planned set at the top of the rep range adds one step,
+ * and 3 reps past the top adds two. Reps climb while the weight holds. Every set under the range drops back a step.
+ * shortcut: one flat step per lift (5 kg legs, 2.5 kg the rest), not each gym's real plate and pin sizes; add a per-exercise step if a jump doesn't fit.
+ */
+fun nextTime(last: List<SetLog>, slot: Slot, planned: Int): Next? {
+    if (last.isEmpty() || slot.unit != "reps") return null
+    val w = last.maxOf { it.kg }
+    val at = last.filter { it.kg == w }
+    val best = at.maxOf { it.reps }
+    val worst = at.minOf { it.reps }
+    val full = at.size >= planned
+    return when {
+        full && worst >= slot.high + 3 && w > 0 -> Next(w + 2 * slot.step, slot.low, "Every set was ${slot.high}+3 reps or more: a bigger jump")
+        full && worst >= slot.high -> Next(w + slot.step, slot.low, "Every set reached ${slot.high} reps: add weight")
+        w >= slot.step && at.all { it.reps < slot.low } -> Next(w - slot.step, slot.low, "Reps fell under ${slot.low}: go a step lighter")
+        else -> Next(w, minOf(best + 1, slot.high), "Same weight: beat $best reps, then add weight at ${slot.high}")
+    }
 }
 
 data class Option(val id: String, val needs: Set<String> = emptySet(), val note: String? = null)
-data class Slot(val key: String, val sets: Int, val low: Int, val high: Int, val options: List<Option>, val unit: String = "reps", val rotate: Boolean = false) {
-    /** With `machinesFirst`, machines and cables come before dumbbells and bars, and home versions last. */
-    fun available(have: Set<String>, machinesFirst: Boolean = false) =
-        options.filter { have.containsAll(it.needs) }.let { list -> if (machinesFirst) list.sortedBy { it.rank() } else list }
+data class Slot(val key: String, val sets: Int, val low: Int, val high: Int, val options: List<Option>, val unit: String = "reps", val rotate: Boolean = false, val muscle: String = "", val step: Float = 2.5f) {
+    /** With `machinesFirst`, stand-ins are ordered machines and cables, then dumbbells and bars, then home versions. */
+    fun available(have: Set<String>, machinesFirst: Boolean = false) = options.filter { have.containsAll(it.needs) }.let { list ->
+        // the routine's own exercise (the first option) stays first when the gym has it; the setting only orders the stand-ins
+        val main = list.firstOrNull()?.takeIf { it === options.first() }
+        if (!machinesFirst) list else listOfNotNull(main) + list.filter { it !== main }.sortedBy { it.rank() }
+    }
     /** A rotating slot (cardio) takes a different option each day, from `rot`. */
     fun pick(have: Set<String>, swap: String?, machinesFirst: Boolean = false, taken: Set<String> = emptySet(), rot: Int = 0): Option =
         available(have, machinesFirst).let { a ->
@@ -52,47 +82,62 @@ private const val BOTTLE = "No machine ticked for this: use filled water bottles
 private const val BAG = "No machine ticked for this: use a loaded backpack"
 
 private val incline = listOf(o("Incline_Dumbbell_Press", "db", "incline"), o("Smith_Machine_Incline_Bench_Press", "smith", "incline"), o("Leverage_Incline_Chest_Press", "chestm"), o("Incline_Cable_Chest_Press", "cable"), o("Barbell_Incline_Bench_Press_-_Medium_Grip", "bb", "incline", "rack"), o("Dumbbell_Bench_Press", "db", "bench"), o("Incline_Push-Up"))
-private val fly = listOf(o("Dumbbell_Flyes", "db", "bench"), o("Butterfly", "pecdeck"), o("Cable_Crossover", "cable"), o("Flat_Bench_Cable_Flyes", "cable", "bench"), o("Incline_Push-Up_Wide"))
-private val ohp = listOf(o("Dumbbell_Shoulder_Press", "db"), o("Machine_Shoulder_Military_Press", "shoulderm"), o("Leverage_Shoulder_Press", "shoulderm"), o("Smith_Machine_Overhead_Shoulder_Press", "smith"), o("Cable_Shoulder_Press", "cable"), o("Standing_Military_Press", "bb"), home("Pushups", "Raise your hips high to load the shoulders"))
+private val ohp = listOf(o("Dumbbell_Shoulder_Press", "db"), o("Machine_Shoulder_Military_Press", "shoulderm"), o("Leverage_Shoulder_Press", "shoulderm"), o("Smith_Machine_Overhead_Shoulder_Press", "smith"), o("Cable_Shoulder_Press", "cable"), o("Standing_Military_Press", "bb"), home("Dumbbell_Shoulder_Press", BOTTLE))
 private val lateral = listOf(o("Side_Lateral_Raise", "db"), o("Cable_Seated_Lateral_Raise", "cable"), home("Side_Lateral_Raise", BOTTLE))
 private val pushdown = listOf(o("Triceps_Pushdown", "cable"), o("Tricep_Dumbbell_Kickback", "db"), o("Bench_Dips", "bench"), o("Incline_Push-Up_Close-Grip"))
 private val overhead = listOf(o("Cable_Rope_Overhead_Triceps_Extension", "cable"), o("Standing_Dumbbell_Triceps_Extension", "db"), o("Standing_Overhead_Barbell_Triceps_Extension", "bb"), o("Push-Ups_-_Close_Triceps_Position"))
 private val pulldown = listOf(o("Wide-Grip_Lat_Pulldown", "latpd"), o("Close-Grip_Front_Lat_Pulldown", "latpd"), o("Underhand_Cable_Pulldowns", "latpd"), o("Pullups", "pullup"), o("Inverted_Row", "smith"), home("Inverted_Row", "No machine ticked for this: rows under a sturdy table"))
 private val row = listOf(o("Seated_Cable_Rows", "row"), o("Bent_Over_Two-Dumbbell_Row", "db"), o("Bent_Over_Barbell_Row", "bb"), o("Inverted_Row", "smith"), home("Bent_Over_Two-Dumbbell_Row", BAG))
 private val machineRow = listOf(o("Leverage_Iso_Row", "rowm"), o("Leverage_High_Row", "rowm"), o("Lying_T-Bar_Row", "rowm"), o("One-Arm_Dumbbell_Row", "db"), o("Straight-Arm_Pulldown", "cable"), o("Superman"))
-private val rear = listOf(o("Face_Pull", "cable"), o("Reverse_Machine_Flyes", "pecdeck"), o("Reverse_Flyes", "db", "incline"), o("Seated_Bent-Over_Rear_Delt_Raise", "db"), home("Seated_Bent-Over_Rear_Delt_Raise", BOTTLE))
-private val revfly = listOf(rear[1], rear[2], o("Cable_Rear_Delt_Fly", "cable"), rear[3], rear[4])
-private val curl = listOf(o("Barbell_Curl", "bb"), o("EZ-Bar_Curl", "ez"), o("Dumbbell_Bicep_Curl", "db"), o("Machine_Bicep_Curl", "curlm"), o("Standing_Biceps_Cable_Curl", "cable"), home("Dumbbell_Bicep_Curl", BAG))
-private val preacher = listOf(o("Machine_Preacher_Curls", "curlm"), o("Cable_Preacher_Curl", "cable"), o("Concentration_Curls", "db"), o("Preacher_Curl", "ez", "bench"), home("Concentration_Curls", BAG))
 private val hammer = listOf(o("Hammer_Curls", "db"), o("Cable_Hammer_Curls_-_Rope_Attachment", "cable"), home("Hammer_Curls", BOTTLE))
-private val inclcurl = listOf(o("Incline_Dumbbell_Curl", "db", "incline"), o("Dumbbell_Bicep_Curl", "db"), o("High_Cable_Curls", "cable"), o("EZ-Bar_Curl", "ez"), home("Seated_Dumbbell_Curl", BOTTLE))
-private val tri = listOf(o("Triceps_Pushdown_-_Rope_Attachment", "cable"), o("Machine_Triceps_Extension", "tricm"), o("Lying_Triceps_Press", "ez", "bench"), o("Reverse_Grip_Triceps_Pushdown", "cable"), o("Push-Ups_-_Close_Triceps_Position"))
-private val dip = listOf(o("Dips_-_Triceps_Version", "dips"), o("Triceps_Pushdown", "cable"), o("Bench_Dips", "bench"), o("Incline_Push-Up_Close-Grip"))
-private val wrist = listOf(o("Palms-Up_Barbell_Wrist_Curl_Over_A_Bench", "bb", "bench"), o("Seated_Dumbbell_Palms-Up_Wrist_Curl", "db"), home("Seated_Dumbbell_Palms-Up_Wrist_Curl", BOTTLE))
 private val bench = listOf(o("Barbell_Bench_Press_-_Medium_Grip", "bb", "bench", "rack"), o("Dumbbell_Bench_Press", "db", "bench"), o("Machine_Bench_Press", "chestm"), o("Leverage_Chest_Press", "chestm"), o("Smith_Machine_Bench_Press", "smith", "bench"), o("Standing_Cable_Chest_Press", "cable"), o("Pushups"))
 private val onearm = listOf(o("One-Arm_Dumbbell_Row", "db"), o("Seated_Cable_Rows", "row"), o("Seated_One-arm_Cable_Pulley_Rows", "cable"), home("One-Arm_Dumbbell_Row", BAG))
 private val shrug = listOf(o("Dumbbell_Shrug", "db"), o("Cable_Shrugs", "cable"), o("Smith_Machine_Behind_the_Back_Shrug", "smith"), home("Dumbbell_Shrug", BAG))
 private val squat = listOf(o("Barbell_Squat", "bb", "rack"), o("Hack_Squat", "hack"), o("Smith_Machine_Squat", "smith"), o("Goblet_Squat", "db"), o("Bodyweight_Squat"))
 private val rdl = listOf(o("Romanian_Deadlift", "bb"), o("Stiff-Legged_Dumbbell_Deadlift", "db"), o("Smith_Machine_Stiff-Legged_Deadlift", "smith"), o("Single_Leg_Glute_Bridge"))
-private val press = listOf(o("Leg_Press", "legpress"), o("Narrow_Stance_Leg_Press", "legpress"), o("Dumbbell_Lunges", "db"), o("Bodyweight_Walking_Lunge"))
-private val legext = listOf(o("Leg_Extensions", "legext"), o("Single-Leg_Leg_Extension", "legext"), o("Chair_Squat"))
 private val legcurl = listOf(o("Lying_Leg_Curls", "legcurl"), o("Seated_Leg_Curl", "legcurl"), o("Butt_Lift_Bridge"))
-private val calf = listOf(o("Standing_Calf_Raises", "calfm"), o("Seated_Calf_Raise", "calfm"), o("Smith_Machine_Calf_Raise", "smith"), o("Standing_Dumbbell_Calf_Raise", "db"), home("Standing_Dumbbell_Calf_Raise", BAG))
 private val knee = listOf(o("Hanging_Leg_Raise", "pullup"), o("Ab_Crunch_Machine", "abm"), o("Knee_Hip_Raise_On_Parallel_Bars", "dips"), o("Reverse_Crunch"))
 private val crunch = listOf(o("Cable_Crunch", "cable"), o("Ab_Crunch_Machine", "abm"), o("Crunches"))
+private val cableFly = listOf(o("Cable_Crossover", "cable"), o("Flat_Bench_Cable_Flyes", "cable", "bench"), o("Butterfly", "pecdeck"), o("Dumbbell_Flyes", "db", "bench"), o("Incline_Push-Up_Wide"))
+private val dbCurl = listOf(o("Dumbbell_Bicep_Curl", "db"), o("Machine_Bicep_Curl", "curlm"), o("Barbell_Curl", "bb"), o("EZ-Bar_Curl", "ez"), o("Standing_Biceps_Cable_Curl", "cable"), home("Dumbbell_Bicep_Curl", BAG))
+private val chestRow = listOf(o("Dumbbell_Incline_Row", "db", "incline"), o("Leverage_Iso_Row", "rowm"), o("Seated_Cable_Rows", "row"), o("Bent_Over_Two-Dumbbell_Row", "db"), o("Superman"))
+private val rearFly = listOf(o("Reverse_Flyes", "db", "incline"), o("Seated_Bent-Over_Rear_Delt_Raise", "db"), o("Reverse_Machine_Flyes", "pecdeck"), o("Cable_Rear_Delt_Fly", "cable"), o("Face_Pull", "cable"), home("Seated_Bent-Over_Rear_Delt_Raise", BOTTLE))
+private val lunges = listOf(o("Barbell_Walking_Lunge", "bb"), o("Dumbbell_Lunges", "db"), o("Bodyweight_Walking_Lunge"))
 private val cardio = listOf(o("Walking_Treadmill", "treadmill"), o("Running_Treadmill", "treadmill"), o("Bicycling_Stationary", "bike"), home("Walking_Treadmill", "No treadmill or bike ticked: walk briskly outside"))
-private val farmer = listOf(o("Farmers_Walk", "db"), home("Farmers_Walk", BAG))
 
-/** Front-aesthetic split: chest, arms and abs most days, one back day and one leg day. Two sets to failure, then a short cardio finisher. */
+private fun lift(key: String, muscle: String, low: Int, high: Int, options: List<Option>, step: Float = 2.5f) =
+    Slot(key, 2, low, high, options, muscle = muscle, step = step)
+private fun cardioSlot(key: String, low: Int, high: Int) = Slot(key, 1, low, high, cardio, "minutes", rotate = true, muscle = "Cardio")
+
+/** The routine: 2 sets to failure per lift. If the gym lacks a lift's equipment, the next option in its list stands in. */
 val SESSIONS: List<Pair<String, List<Slot>>> = listOf(
-    ("Chest, triceps and abs" to listOf(Slot("incline", 2, 6, 12, incline), Slot("bench", 2, 8, 12, bench), Slot("fly", 2, 10, 20, fly), Slot("pushdown", 2, 10, 20, pushdown), Slot("overhead", 2, 10, 20, overhead), Slot("knee", 2, 10, 20, knee), cardioSlot("cardio1"))),
-    ("Back and biceps" to listOf(Slot("pulldown", 2, 6, 12, pulldown), Slot("row", 2, 8, 12, row), Slot("onearm", 2, 8, 12, onearm), Slot("rear", 2, 12, 20, rear), Slot("curl", 2, 8, 15, curl), Slot("hammer", 2, 10, 20, hammer), cardioSlot("cardio2"))),
-    ("Arms and abs" to listOf(Slot("curl2", 2, 8, 15, curl), Slot("preacher", 2, 10, 20, preacher), Slot("tri", 2, 10, 20, tri), Slot("dip", 2, 8, 15, dip), Slot("lateral", 2, 12, 20, lateral), Slot("knee2", 2, 10, 20, knee), Slot("crunch", 2, 10, 20, crunch), cardioSlot("cardio3"))),
-    ("Legs and curls" to listOf(Slot("squat", 2, 8, 12, squat), Slot("press", 2, 10, 15, press), Slot("legext", 2, 12, 20, legext), Slot("legcurl", 2, 10, 20, legcurl), Slot("calf", 2, 12, 20, calf), Slot("inclcurl", 2, 10, 20, inclcurl), Slot("hammer2", 2, 10, 20, hammer), cardioSlot("cardio4"))),
-    ("Upper chest and arms" to listOf(Slot("incline2", 2, 6, 12, incline), Slot("fly2", 2, 12, 20, fly), Slot("lateral2", 2, 12, 20, lateral), Slot("curl3", 2, 8, 15, curl), Slot("overhead2", 2, 10, 20, overhead), Slot("crunch2", 2, 10, 20, crunch), cardioSlot("cardio5"))),
+    "Chest, delts and arms" to listOf(
+        lift("bench", "Chest", 6, 12, bench), lift("ohp", "Shoulders", 8, 12, ohp), lift("fly", "Chest", 10, 15, cableFly),
+        lift("curl", "Biceps", 8, 15, dbCurl), lift("lateral", "Shoulders", 12, 20, lateral), lift("pushdown", "Triceps", 10, 20, pushdown),
+    ),
+    "Upper body" to listOf(
+        lift("onearm", "Back", 8, 12, onearm), lift("incline", "Chest", 8, 12, incline), lift("csrow", "Back", 8, 12, chestRow),
+        lift("hammer", "Biceps", 10, 15, hammer), lift("rear", "Shoulders", 12, 20, rearFly), lift("overhead", "Triceps", 10, 15, overhead),
+    ),
+    "Legs and abs" to listOf(
+        lift("squat", "Legs", 8, 12, squat, 5f), lift("rdl", "Legs", 8, 12, rdl, 5f), lift("lunge", "Legs", 10, 15, lunges),
+        lift("legcurl", "Legs", 10, 15, legcurl, 5f), lift("knee", "Abs", 10, 20, knee), lift("crunch", "Abs", 10, 20, crunch),
+    ),
+    "Back and cardio" to listOf(
+        lift("pulldown", "Back", 6, 12, pulldown), lift("row", "Back", 8, 12, row), lift("mrow", "Back", 8, 12, machineRow),
+        lift("shrug", "Back", 10, 15, shrug), cardioSlot("cardio", 20, 30),
+    ),
 )
 
-private fun cardioSlot(key: String) = Slot(key, 1, 10, 15, cardio, "minutes", rotate = true)
+val SESSION_NOTE = mapOf("Upper body" to "Travelling? This one works in a hotel gym")
+
+val MUSCLES = listOf("Chest", "Shoulders", "Back", "Biceps", "Triceps", "Legs", "Abs", "Cardio")
+
+/** Which muscle an exercise trains, from the slot that offers it. */
+val MUSCLE_OF: Map<String, String> = SESSIONS.flatMap { it.second }.flatMap { s -> s.options.map { it.id to s.muscle } }.reversed().toMap()
+
+/** Sets per muscle in one full week of the routine. */
+val PLANNED: Map<String, Int> = SESSIONS.flatMap { it.second }.groupingBy { it.muscle }.fold(0) { n, s -> n + s.sets }
 
 /** Five minutes before lifting. */
 val STRETCH = listOf("Arm circles, 30 s each way", "Cross-body shoulder stretch, 30 s each side", "Doorway chest stretch, 30 s each side", "Overhead triceps stretch, 30 s each side", "Standing quad stretch, 30 s each side", "Hip circles, 30 s each way")
@@ -111,10 +156,10 @@ fun trainDay(plan: Set<DayOfWeek>, d: LocalDate): DayOfWeek? = when {
     else -> null
 }
 
-/** The chosen gym days. Anything but five valid days means Monday to Friday. */
+/** The chosen gym days: one per session. Anything but that many valid days means Monday to Thursday. */
 fun gymDays(days: String?): Set<DayOfWeek> {
     val chosen = days?.split(",")?.mapNotNull { it.toIntOrNull()?.takeIf { n -> n in 1..7 } }?.distinct()?.sorted()
-    return (chosen?.takeIf { it.size == 5 } ?: (1..5).toList()).map { DayOfWeek.of(it) }.toSet()
+    return (chosen?.takeIf { it.size == SESSIONS.size } ?: (1..SESSIONS.size).toList()).map { DayOfWeek.of(it) }.toSet()
 }
 
 /** The date a weekday tab means: today for today's session, else its next turn. */
@@ -153,3 +198,23 @@ val EQUIPMENT = listOf(
     Triple("bike", "Exercise bike", "Bicycling_Stationary"), Triple("treadmill", "Treadmill", "Jogging_Treadmill"),
     Triple("rower", "Rowing machine", "Rowing_Stationary"), Triple("stepper", "Stair stepper", "Stairmaster"),
 )
+
+data class Lift(val ex: String, val kg: Float, val reps: Int, val before: Float?)
+data class Report(val days: Int, val sets: Int, val kg: Float, val cardioMin: Int, val setsBy: Map<String, Int>, val kgBy: Map<String, Float>, val lifts: List<Lift>)
+
+/** The week starting `monday`: what you lifted, which muscles it hit, and each lift's top set against your best before that week. */
+fun report(log: Map<LocalDate, List<SetLog>>, monday: LocalDate): Report {
+    val week = log.filterKeys { it >= monday && it < monday.plusDays(7) }
+    val all = week.values.flatten()
+    val lifting = all.filter { MUSCLE_OF[it.ex] != "Cardio" }
+    val before = log.filterKeys { it < monday }.values.flatten().groupBy { it.ex }.mapValues { (_, v) -> v.maxOf { it.kg } }
+    return Report(
+        days = week.count { it.value.isNotEmpty() },
+        sets = lifting.size,
+        kg = lifting.sumOf { (it.kg * it.reps).toDouble() }.toFloat(),
+        cardioMin = all.filter { MUSCLE_OF[it.ex] == "Cardio" }.sumOf { it.reps },
+        setsBy = lifting.groupingBy { MUSCLE_OF[it.ex] ?: "Other" }.eachCount(),
+        kgBy = lifting.groupBy { MUSCLE_OF[it.ex] ?: "Other" }.mapValues { (_, v) -> v.sumOf { (it.kg * it.reps).toDouble() }.toFloat() },
+        lifts = lifting.groupBy { it.ex }.map { (ex, v) -> v.maxWith(compareBy({ it.kg }, { it.reps })).let { Lift(ex, it.kg, it.reps, before[ex]) } }.sortedByDescending { it.kg },
+    )
+}

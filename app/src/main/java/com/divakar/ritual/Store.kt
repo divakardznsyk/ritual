@@ -36,6 +36,11 @@ class Store(context: Context) {
     fun sessionAt(d: LocalDate) = sessionIndex(
         keys("done:").associate { LocalDate.parse(it.removePrefix("done:")) to (this[it]?.toIntOrNull() ?: 0) }, today.value, d, days,
     )
+    /** Every logged set, by day. */
+    fun log() = keys("sets:").associate { LocalDate.parse(it.removePrefix("sets:")) to sets(this[it]) }
+    /** Your last session of an exercise before today: its day and sets. */
+    fun last(ex: String) = log().filterKeys { it < today.value }.toSortedMap().entries
+        .lastOrNull { e -> e.value.any { it.ex == ex } }?.let { it.key to it.value.filter { s -> s.ex == ex } }
     fun picks(slots: List<Slot>) = pickDay(slots, equipment, { this["swap:$it"] }, machinesFirst, today.value.toEpochDay().toInt())
     /** On by default: machines and cables before dumbbells and bars. */
     val machinesFirst get() = this["freeWeights"] != "1"

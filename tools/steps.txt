@@ -2,14 +2,19 @@ shot 10-workout
 scroll
 shot 11-workout-more
 up
-tap Before you lift
-shot 12-stretch
-tap Before you lift
+tap Week report
+shot 12-report
+scroll
+shot 12b-report-more
+up
+tap Earlier week
+shot 12c-report-earlier
+back
 tap Change gym days
 shot 13-gym-days
 tap Cancel
-tap Machine Bicep Curl
-shot 14-exercise-overload
+tap Bent Over Two-Dumbbell Row
+shot 14-exercise-aim
 tap Log set 1
 shot 15-set-logged
 back

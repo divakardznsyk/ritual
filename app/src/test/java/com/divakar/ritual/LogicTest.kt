@@ -10,7 +10,7 @@ class LogicTest {
 
 fun selfCheck(assets: File) {
     val all = SESSIONS.flatMap { it.second }
-    assertEquals((1..5).map { java.time.DayOfWeek.of(it) }, gymDays(null).toList())
+    assertEquals((1..4).map { java.time.DayOfWeek.of(it) }, gymDays(null).toList())
     assertEquals(gymDays(null), gymDays("1,1,9"))
     // every slot works with an empty gym, and every exercise has a photo
     all.forEach { it.pick(emptySet(), null) }
@@ -19,10 +19,7 @@ fun selfCheck(assets: File) {
         check(File(assets, "$it.jpg").exists()) { it }
         check(names.contains("\"$it\":{")) { "no name or steps for $it" }
     }
-    val last = List(3) { SetLog("x", 10f, 10) }
-    assertEquals(12.5f, suggestKg(last, 3, 10))
-    assertEquals(10f, suggestKg(last.take(2), 3, 10))
-    assertEquals(null, suggestKg(emptyList(), 3, 10))
+    nextCheck()
     gymCheck()
 }
 
@@ -31,21 +28,26 @@ fun gymCheck() {
     val sat = { d: Int -> java.time.LocalDate.of(2026, 12, d) }
     assertEquals(listOf(false, true, false, true), listOf(5, 12, 19, 26).map { gymClosed(sat(it)) })
     assertEquals(false, gymClosed(sat(12).plusDays(1)))
-    val plan = gymDays("1,2,3,4,6")
+    val plan = gymDays("1,2,3,6")
     assertEquals(java.time.DayOfWeek.SATURDAY, trainDay(plan, sat(5)))
     assertEquals(null, trainDay(plan, sat(12)))
     // the closed Saturday's workout moves to Sunday; an open Saturday's does not
     assertEquals(java.time.DayOfWeek.SATURDAY, trainDay(plan, sat(13)))
     assertEquals(null, trainDay(plan, sat(6)))
-    assertEquals(java.time.DayOfWeek.SUNDAY, trainDay(gymDays("1,2,3,4,7"), sat(13)))
+    assertEquals(java.time.DayOfWeek.SUNDAY, trainDay(gymDays("1,2,3,7"), sat(13)))
     assertEquals(java.time.DayOfWeek.MONDAY, trainDay(plan, sat(14)))
 
     // machines first: machines, then dumbbells and bars, then home versions; never changes what is available
-    val slot = SESSIONS.first { it.first == "Chest, triceps and abs" }.second.first { it.key == "incline" }
+    val slot = SESSIONS.first { it.first == "Upper body" }.second.first { it.key == "incline" }
     val gym = setOf("db", "bb", "incline", "rack", "chestm", "smith", "cable")
     assertEquals("Incline_Dumbbell_Press", slot.pick(gym, null).id)
-    assertEquals("Smith_Machine_Incline_Bench_Press", slot.pick(gym, null, true).id)
+    // the routine's own exercise stays first even with machines first; the setting only orders the stand-ins
+    assertEquals("Incline_Dumbbell_Press", slot.pick(gym, null, true).id)
+    val standIns = Slot("t", 2, 6, 12, listOf(Option("X", setOf("rack")), Option("A", setOf("bb")), Option("C", setOf("cable"))))
+    assertEquals("A", standIns.pick(setOf("bb", "cable"), null).id)
+    assertEquals("C", standIns.pick(setOf("bb", "cable"), null, true).id)
     assertEquals(slot.available(gym).map { it.id }.toSet(), slot.available(gym, true).map { it.id }.toSet())
+    assertEquals("Smith_Machine_Incline_Bench_Press", slot.pick(gym - "db", null).id)
     assertEquals("Incline_Dumbbell_Press", slot.pick(gym, "Incline_Dumbbell_Press", true).id)
     assertEquals("Incline_Push-Up", slot.pick(emptySet(), null, true).id)
 
@@ -67,32 +69,75 @@ fun gymCheck() {
         val ids = pickDay(slots, have, { null }, first).map { it.second.id }
         check(ids.size == ids.toSet().size) { "$have $name $ids" }
     }
-    // 6 or 7 lifts of 2 sets each plus one cardio finisher, and every slot key is unique so a swap never leaks into another session
-    check(SESSIONS.all { it.second.size in 7..8 && it.second.last().unit == "minutes" && it.second.dropLast(1).all { s -> s.sets == 2 && s.high <= 20 } })
+    // one session per gym day; every lift is 2 sets within a 20-rep cap; only the last day ends in cardio
+    check(SESSIONS.size == 4 && SESSIONS.all { (_, l) -> l.filter { it.unit == "reps" }.all { s -> s.sets == 2 && s.high <= 20 && s.muscle in MUSCLES } })
+    check(SESSIONS.map { it.second.last().unit == "minutes" } == listOf(false, false, false, true))
     check(SESSIONS.flatMap { it.second }.map { it.key }.let { it.size == it.toSet().size })
 
     slideCheck()
     // cardio rotates through walk, sprints and bike on this gym, and always has something on an empty one
-    val cardio = SESSIONS.first().second.last()
+    val cardio = SESSIONS.last().second.last()
     check((0..2).map { cardio.pick(mine, null, false, emptySet(), it).id }.toSet().size == 3)
     check(cardio.pick(emptySet(), null, false, emptySet(), 5).needs.isEmpty())
 }
 
 fun slideCheck() {
-    val d = { n: Int -> java.time.LocalDate.of(2026, 12, n) } // Mon 21, Wed 23, Fri 25; Sat 19 is open and not a gym day
+    val d = { n: Int -> java.time.LocalDate.of(2026, 12, n) } // Mon 21, Wed 23; Sat 19 is open and not a gym day
     val days = gymDays(null)
-    // Tuesday's session (1) was missed after Monday's (0): Wednesday does it, and the rest follows, wrapping after 5
+    // Tuesday's session (1) was missed after Monday's (0): Wednesday does it, and the rest follows, wrapping after 4
     val done = mapOf(d(21) to 0)
-    assertEquals(listOf(1, 2, 3, 4), listOf(23, 24, 25, 28).map { sessionIndex(done, d(23), d(it), days) })
-    assertEquals(0, sessionIndex(done, d(23), d(29), days))
+    assertEquals(listOf(1, 2, 3, 0), listOf(23, 24, 28, 29).map { sessionIndex(done, d(23), d(it), days) })
     // already trained today: today keeps its session, tomorrow moves on
     assertEquals(listOf(1, 2), listOf(23, 24).map { sessionIndex(done + (d(23) to 1), d(23), d(it), days) })
     // nothing logged yet starts at session 0
     assertEquals(0, sessionIndex(emptyMap(), d(21), d(21), days))
     // training on a day off (Saturday) still moves the next gym day on
-    assertEquals(4, sessionIndex(mapOf(d(19) to 3), d(19), d(21), days))
+    assertEquals(0, sessionIndex(mapOf(d(19) to 3), d(19), d(21), days))
     assertEquals(d(23), dateOf(java.time.DayOfWeek.WEDNESDAY, d(23), days))
     assertEquals(d(28), dateOf(java.time.DayOfWeek.MONDAY, d(23), days))
     // the closed Saturday's session runs on Sunday the 13th, which counts as today
-    assertEquals(d(13), dateOf(java.time.DayOfWeek.SATURDAY, d(13), gymDays("1,2,3,4,6")))
+    assertEquals(d(13), dateOf(java.time.DayOfWeek.SATURDAY, d(13), gymDays("1,2,3,6")))
+}
+
+fun nextCheck() {
+    val range = SESSIONS[0].second[0] // bench, 6-12 reps, 2.5 kg steps
+    val sets = { kg: Float, reps: List<Int> -> reps.map { SetLog("x", kg, it) } }
+    assertEquals(null, nextTime(emptyList(), range, 2))
+    // reps still climbing: same weight, beat your best
+    assertEquals(Next(10f, 11, ""), nextTime(sets(10f, listOf(10, 9)), range, 2)!!.copy(why = ""))
+    // every set at the top: one step up, reps reset to the bottom
+    assertEquals(Next(12.5f, 6, ""), nextTime(sets(10f, listOf(12, 12)), range, 2)!!.copy(why = ""))
+    // 3 reps past the top: two steps
+    assertEquals(Next(15f, 6, ""), nextTime(sets(10f, listOf(15, 16)), range, 2)!!.copy(why = ""))
+    // under the range on every set: a step lighter
+    assertEquals(Next(7.5f, 6, ""), nextTime(sets(10f, listOf(5, 4)), range, 2)!!.copy(why = ""))
+    // one set under the range is just a bad set: hold the weight
+    assertEquals(10f, nextTime(sets(10f, listOf(12, 5)), range, 2)!!.kg)
+    // a skipped set never earns an increase
+    assertEquals(10f, nextTime(sets(10f, listOf(12)), range, 2)!!.kg)
+    // bodyweight lifts add the first weight only after the top reps
+    assertEquals(0f, nextTime(sets(0f, listOf(8, 7)), SESSIONS[3].second[0], 2)!!.kg)
+    assertEquals(2.5f, nextTime(sets(0f, listOf(12, 12)), SESSIONS[3].second[0], 2)!!.kg)
+    // legs go up 5 kg
+    assertEquals(65f, nextTime(sets(60f, listOf(12, 12)), SESSIONS[2].second[0], 2)!!.kg)
+    // cardio has no weight target
+    assertEquals(null, nextTime(sets(0f, listOf(20)), SESSIONS[3].second.last(), 1))
+    assertEquals("20×15 · 22.5×12", setsText(listOf(SetLog("x", 20f, 15), SetLog("x", 22.5f, 12))))
+
+    // the week report: Mon 21 to Sun 27 December; the week before sets the bests to beat
+    val d = { n: Int -> java.time.LocalDate.of(2026, 12, n) }
+    val log = mapOf(
+        d(15) to listOf(SetLog("Machine_Bench_Press", 30f, 10)),
+        d(21) to listOf(SetLog("Machine_Bench_Press", 35f, 10), SetLog("Machine_Bench_Press", 35f, 8), SetLog("Hammer_Curls", 10f, 12)),
+        d(22) to listOf(SetLog("Walking_Treadmill", 0f, 25)),
+        d(29) to listOf(SetLog("Machine_Bench_Press", 99f, 1)),
+    )
+    val r = report(log, d(21))
+    assertEquals(2, r.days)
+    assertEquals(3, r.sets)
+    assertEquals(35f * 18 + 120f, r.kg)
+    assertEquals(25, r.cardioMin)
+    assertEquals(mapOf("Chest" to 2, "Biceps" to 1), r.setsBy)
+    assertEquals(listOf(Lift("Machine_Bench_Press", 35f, 10, 30f), Lift("Hammer_Curls", 10f, 12, null)), r.lifts)
+    check(PLANNED.values.sum() == SESSIONS.flatMap { it.second }.filter { it.unit == "reps" }.sumOf { it.sets } + 1)
 }

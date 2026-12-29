@@ -55,7 +55,7 @@ private fun Page(modifier: Modifier = Modifier, content: @Composable ColumnScope
     verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
 )
 
-/** `over` is the screen above the workout: "machines" or "ex:<session>:<slot>". */
+/** `over` is the screen above the workout: "machines", "week" or "ex:<session>:<slot>". */
 @Composable
 private fun Home(s: Store) {
     var over by rememberSaveable { mutableStateOf("") }
@@ -69,6 +69,7 @@ private fun Home(s: Store) {
             Page(Modifier.fillMaxSize()) {
                 val argument = page.substringAfter(':', "")
                 when (page.substringBefore(':')) {
+                    "week" -> ReportScreen(s, back)
                     "machines" -> { Header("My gym", back = back); FreeWeights(s); Machines(s); Small("Ritual " + LocalContext.current.let { it.packageManager.getPackageInfo(it.packageName, 0).versionName }) }
                     "ex" -> ExerciseScreen(s, argument.substringBefore(':').toInt(), argument.substringAfter(':'), { over = it }, back)
                     else -> Workout(s) { over = it }
@@ -97,24 +98,24 @@ private fun Onboarding(s: Store) {
         key(step) { Page(Modifier.weight(1f)) {
             when (step) {
                 0 -> {
-                    Big("Built to show in a T-shirt", 40)
-                    Body("Chest, arms and abs, with one back day and one leg day.")
-                    Small("5 sessions a week: stretch, then 2 sets to failure on each exercise, then a 10–15 minute cardio finisher. Miss a day and the next gym day does that workout. The app tells you when to add weight. Keep eating enough: muscle needs food, and the cardio here is short on purpose. Next: your gym, your days, and how you like to lift")
+                    Big("Your 4-day routine", 40)
+                    Body("Chest, delts and arms. Upper body. Legs and abs. Back and cardio.")
+                    Small("2 sets to failure on every lift, after a 5 minute stretch. The app shows what you lifted last time and what to aim for now, and your week report shows which muscles you hit. Miss a day and the next gym day does that workout. Eat enough: muscle needs food. Next: your gym, your days, and your stand-ins")
                 }
                 1 -> { Big("What's in your gym", 40); Machines(s) }
                 2 -> {
-                    Big("Which 5 days do you train?", 40)
+                    Big("Which ${SESSIONS.size} days do you train?", 40)
                     Small("The gym is shut on the 2nd and 4th Saturday. Saturday's workout then moves to Sunday if Sunday isn't a gym day")
                     DayOfWeek.values().forEach { k ->
                         val on = k.value in days
                         Check(k.getDisplayName(TextStyle.FULL, Locale.getDefault()), on, toggle = { days = if (on) days - k.value else days + k.value })
                     }
                 }
-                else -> { Big("Free weights", 40); Small("Dumbbell and barbell moves are harder to learn. Pick what the plan should lean on. You can change it later in My gym"); FreeWeights(s) }
+                else -> { Big("Stand-ins", 40); Small("The routine uses its own lifts when your gym has them. When it doesn't, this picks the stand-in. You can change it later in My gym"); FreeWeights(s) }
             }
         } }
-        val ready = step != 2 || days.size == 5
-        Pill(if (step < 3) (if (ready) "Next" else "${days.size} of 5 days") else "Start", Modifier.fillMaxWidth().padding(16.dp), primary = ready) {
+        val ready = step != 2 || days.size == SESSIONS.size
+        Pill(if (step < 3) (if (ready) "Next" else "${days.size} of ${SESSIONS.size} days") else "Start", Modifier.fillMaxWidth().padding(16.dp), primary = ready) {
             if (!ready) return@Pill
             if (step < 3) step++ else {
                 s["gymDays"] = days.sorted().joinToString(",")
