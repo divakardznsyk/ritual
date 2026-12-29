@@ -13,7 +13,7 @@ back
 tap Change gym days
 shot 13-gym-days
 tap Cancel
-tap Bent Over Two-Dumbbell Row
+tap One-Arm Dumbbell Row
 shot 14-exercise-aim
 tap Log set 1
 shot 15-set-logged

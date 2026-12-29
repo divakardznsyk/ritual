@@ -20,7 +20,7 @@ fun sets(s: String?) = lines(s).mapNotNull { l ->
 fun kgText(v: Float) = if (v % 1f == 0f) v.toInt().toString() else v.toString()
 
 /** "20×15 · 20×14": kg × reps for each set. */
-fun setsText(l: List<SetLog>) = l.joinToString(" · ") { "${kgText(it.kg)}×${it.reps}" }
+fun setsText(l: List<SetLog>) = l.joinToString(" · ") { (if (it.kg == 0f) "BW" else kgText(it.kg)) + "×${it.reps}" }
 
 /** "22.5 kg × 8+" for a weighted lift, "Bodyweight × 8+" for a bodyweight one. */
 fun Next.text() = (if (kg == 0f) "Bodyweight" else "${kgText(kg)} kg") + " × $reps+"

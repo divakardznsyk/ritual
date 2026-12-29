@@ -123,6 +123,7 @@ fun nextCheck() {
     // cardio has no weight target
     assertEquals(null, nextTime(sets(0f, listOf(20)), SESSIONS[3].second.last(), 1))
     assertEquals("20×15 · 22.5×12", setsText(listOf(SetLog("x", 20f, 15), SetLog("x", 22.5f, 12))))
+    assertEquals("BW×8", setsText(listOf(SetLog("x", 0f, 8))))
 
     // the week report: Mon 21 to Sun 27 December; the week before sets the bests to beat
     val d = { n: Int -> java.time.LocalDate.of(2026, 12, n) }
