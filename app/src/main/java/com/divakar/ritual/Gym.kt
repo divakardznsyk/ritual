@@ -71,7 +71,7 @@ fun Workout(s: Store, open: (String) -> Unit) {
     val today = s.today.value
     val exercises = rememberExercises()
     val days = s.days
-    var dow by rememberSaveable(today.toString()) { mutableStateOf(trainDay(days, today) ?: days.first()) }
+    var dow by rememberSaveable(today.toString()) { mutableStateOf(trainDay(days, today) ?: days.firstOrNull { it.value >= today.dayOfWeek.value } ?: days.first()) }
     val shown = if (dow in days) dow else days.first()
     val date = dateOf(shown, today, days)
     val idx = s.sessionAt(date)
@@ -86,16 +86,18 @@ fun Workout(s: Store, open: (String) -> Unit) {
         DayOfWeek.values().forEach { k ->
             val on = k == shown
             val trains = k in days
+            // days already gone this week can't be opened: their tab would show next week's turn, a second copy of a workout
+            val past = k.value < today.dayOfWeek.value && days.any { it.value >= today.dayOfWeek.value }
             Column(
                 Modifier.weight(1f).height(64.dp).clip(RoundedCornerShape(16.dp)).background(if (on) Blood else Surface1)
-                    .selectable(selected = on, enabled = trains, role = Role.Tab) { dow = k },
+                    .selectable(selected = on, enabled = trains && !past, role = Role.Tab) { dow = k },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
                 Text(k.getDisplayName(TextStyle.SHORT, Locale.getDefault()), color = if (on) Color.White else if (trains) Bone else Muted, fontSize = 13.sp)
                 // the workout number that day runs: the one you did, else the one coming up
                 val done = s["done:${today.plusDays((k.value - today.dayOfWeek.value).toLong())}"]
-                val number = done?.toIntOrNull() ?: if (trains) s.sessionAt(dateOf(k, today, days)) else null
-                Text(number?.let { "#${it + 1}" } ?: " ", color = if (on) Color.White.copy(alpha = 0.7f) else Muted, fontSize = 10.sp)
+                val number = done?.toIntOrNull() ?: if (trains && !past) s.sessionAt(dateOf(k, today, days)) else null
+                Text(number?.let { "#${it + 1}" } ?: if (trains && past) "–" else " ", color = if (on) Color.White.copy(alpha = 0.7f) else Muted, fontSize = 10.sp)
                 // a red dot marks a day you trained this week, a white one is today
                 val trained = done != null
                 val dot = when { trained -> if (on) Color.White else Blood; k == today.dayOfWeek -> Bone; else -> Color.Transparent }
@@ -120,7 +122,8 @@ fun Workout(s: Store, open: (String) -> Unit) {
         }
     }
 
-    val logs = sets(s["sets:$today"])
+    // today's sets only count toward today's workout, not another day's that happens to share exercises
+    val logs = if (date == today) sets(s["sets:$today"]) else emptyList()
     val picks = s.picks(day.second)
     val planned = day.second.sumOf { plannedSets(it, s.start, today) }
     val done = picks.sumOf { (slot, o) -> minOf(logs.count { it.ex == o.id }, plannedSets(slot, s.start, today)) }

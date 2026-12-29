@@ -14,6 +14,13 @@ class Store(context: Context) {
             it.edit().clear().putString("fresh", "workout1").commit()
             File(context.filesDir, "journal").deleteRecursively()
         }
+        // Workout numbers saved before the 4-day split meant other workouts and would set where the order starts.
+        // shortcut: today's number is kept as is, so a workout already begun today stays; no later reset is planned.
+        if (it.getString("order", null) != "4day") {
+            val e = it.edit().putString("order", "4day")
+            it.all.keys.filter { k -> k.startsWith("done:") && k != "done:${LocalDate.now()}" }.forEach { k -> e.remove(k) }
+            e.commit()
+        }
     }
     private val map = mutableStateMapOf<String, String>().apply {
         prefs.all.forEach { (k, v) -> if (v is String) put(k, v) }
