@@ -109,7 +109,20 @@ fun Meter(value: Int, goal: Int, modifier: Modifier = Modifier, color: Color = B
     }
 }
 
-/** Open-bottomed progress arc around a number. */
+/** A ring that fills as `value` approaches `goal`, with the count inside. */
+@Composable
+fun Ring(value: Int, goal: Int, modifier: Modifier = Modifier) {
+    val sweep by animateFloatAsState((value / goal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) * 360f, tween(250), label = "ring")
+    Box(modifier.size(64.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().padding(4.dp)) {
+            val line = Stroke(6.dp.toPx(), cap = StrokeCap.Round)
+            drawArc(Surface2, 0f, 360f, false, style = line)
+            if (sweep > 0f) drawArc(Blood, -90f, sweep, false, style = line)
+        }
+        Text("$value/$goal", color = Bone, fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+    }
+}
+
 @Composable
 fun Glyph(id: Int, color: Color = Bone, size: Dp = 24.dp, label: String? = null) =
     Icon(painterResource(id), label, Modifier.size(size), tint = color)
@@ -193,7 +206,7 @@ fun Ask(title: String, fields: List<Pair<String, String>>, numeric: Set<Int> = e
     )
 }
 
-/** The signature: a glass slide, with a drop once the day is complete. */
+/** A row of choices, one selected. */
 @Composable
 fun Segments(options: List<String>, selected: String, select: (String) -> Unit) =
     Row(Modifier.fillMaxWidth().clip(CircleShape).background(Surface1)) {

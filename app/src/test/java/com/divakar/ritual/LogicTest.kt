@@ -10,8 +10,13 @@ class LogicTest {
 
 fun selfCheck(assets: File) {
     val all = SESSIONS.flatMap { it.second }
-    assertEquals((1..4).map { java.time.DayOfWeek.of(it) }, gymDays(null).toList())
-    assertEquals(gymDays(null), gymDays("1,1,9"))
+    assertEquals((1..5).map { java.time.DayOfWeek.of(it) }, gymDays(null).toList())
+    assertEquals(setOf(java.time.DayOfWeek.MONDAY), gymDays("1,1,9"))
+    assertEquals(6, gymDays("1,2,3,4,5,6").size)
+    assertEquals(gymDays(null), gymDays("x,0"))
+    // the split's sets scale with how many days a week you train
+    assertEquals(PLANNED.getValue("Chest"), weekPlan("Chest", SESSIONS.size))
+    assertEquals(PLANNED.getValue("Chest") * 3 / 2, weekPlan("Chest", 6))
     // every slot works with an empty gym, and every exercise has a photo
     all.forEach { it.pick(emptySet(), null) }
     val names = File(assets.parentFile, "exercises.json").readText()
@@ -83,7 +88,7 @@ fun gymCheck() {
 
 fun slideCheck() {
     val d = { n: Int -> java.time.LocalDate.of(2026, 12, n) } // Mon 21, Wed 23; Sat 19 is open and not a gym day
-    val days = gymDays(null)
+    val days = gymDays("1,2,3,4")
     // Tuesday's session (1) was missed after Monday's (0): Wednesday does it, and the rest follows, wrapping after 4
     val done = mapOf(d(21) to 0)
     assertEquals(listOf(1, 2, 3, 0), listOf(23, 24, 28, 29).map { sessionIndex(done, d(23), d(it), days) })
@@ -93,6 +98,13 @@ fun slideCheck() {
     assertEquals(0, sessionIndex(emptyMap(), d(21), d(21), days))
     // training on a day off (Saturday) still moves the next gym day on
     assertEquals(0, sessionIndex(mapOf(d(19) to 3), d(19), d(21), days))
+    // 6 gym days a week: the 4 workouts repeat. Mon-Fri is 0 1 2 3 0, Saturday the 26th is closed so its workout moves to Sunday, and Monday does 2
+    val six = gymDays("1,2,3,4,5,6")
+    assertEquals(listOf(0, 1, 2, 3, 0, 2), listOf(21, 22, 23, 24, 25, 28).map { sessionIndex(emptyMap(), d(21), d(it), six) })
+    // skipping Monday: Tuesday does Monday's workout, and everything after moves back one
+    assertEquals(listOf(0, 0, 1, 2), listOf(21, 22, 23, 24).map { sessionIndex(emptyMap(), d(21), d(it), six, skipped = true) })
+    // a skip is ignored once you've trained today
+    assertEquals(listOf(0, 1), listOf(21, 22).map { sessionIndex(mapOf(d(21) to 0), d(21), d(it), six, skipped = true) })
     assertEquals(d(23), dateOf(java.time.DayOfWeek.WEDNESDAY, d(23), days))
     assertEquals(d(28), dateOf(java.time.DayOfWeek.MONDAY, d(23), days))
     // the closed Saturday's session runs on Sunday the 13th, which counts as today

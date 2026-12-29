@@ -7,7 +7,7 @@ def adb(*a, **k): return subprocess.run(["adb", *a], check=True, capture_output=
 def seed():
     day = lambda n: (dt.date.fromisoformat(adb("shell", "date +%F").decode().strip()) - dt.timedelta(n)).isoformat()
     # "fresh" marks the one-time wipe as done, otherwise the app clears everything seeded here
-    d = {"fresh": "workout1", "start": day(20), "gymDays": "1,2,3,4",
+    d = {"fresh": "workout1", "start": day(20), "gymDays": "1,2,3,4,5,6",
          "equip": "legext,legcurl,curlm,chestm,pullup,pecdeck,shoulderm,legpress,calfm,abm,smith,db,bike,treadmill,rower,stepper"}
     # Legs and abs (session 2) was done two days ago, so today is Back and cardio, which was last done five days ago
     def log(n, session, *rows):

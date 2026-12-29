@@ -1,4 +1,7 @@
 shot 10-workout
+tap Didn't go today
+shot 10b-skipped
+tap Undo skip
 scroll
 shot 11-workout-more
 up

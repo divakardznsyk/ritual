@@ -78,7 +78,7 @@ fun Workout(s: Store, open: (String) -> Unit) {
     val day = SESSIONS[idx]
     var picking by remember { mutableStateOf(false) }
 
-    Header("Workout", "${SESSIONS.size} days a week · ${day.second.size} exercises") {
+    Header("Workout", "${days.size} days a week · ${SESSIONS.size}-day split") {
         IconBtn(R.drawable.i_chart_line, "Week report") { open("week") }
         IconBtn(R.drawable.i_settings_2, "My gym's machines") { open("machines") }
     }
@@ -87,13 +87,17 @@ fun Workout(s: Store, open: (String) -> Unit) {
             val on = k == shown
             val trains = k in days
             Column(
-                Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(if (on) Blood else Surface1)
+                Modifier.weight(1f).height(64.dp).clip(RoundedCornerShape(16.dp)).background(if (on) Blood else Surface1)
                     .selectable(selected = on, enabled = trains, role = Role.Tab) { dow = k },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
                 Text(k.getDisplayName(TextStyle.SHORT, Locale.getDefault()), color = if (on) Color.White else if (trains) Bone else Muted, fontSize = 13.sp)
+                // the workout number that day runs: the one you did, else the one coming up
+                val done = s["done:${today.plusDays((k.value - today.dayOfWeek.value).toLong())}"]
+                val number = done?.toIntOrNull() ?: if (trains) s.sessionAt(dateOf(k, today, days)) else null
+                Text(number?.let { "#${it + 1}" } ?: " ", color = if (on) Color.White.copy(alpha = 0.7f) else Muted, fontSize = 10.sp)
                 // a red dot marks a day you trained this week, a white one is today
-                val trained = s["done:${today.plusDays((k.value - today.dayOfWeek.value).toLong())}"] != null
+                val trained = done != null
                 val dot = when { trained -> if (on) Color.White else Blood; k == today.dayOfWeek -> Bone; else -> Color.Transparent }
                 Box(Modifier.padding(top = 4.dp).size(4.dp).clip(CircleShape).background(dot))
             }
@@ -110,7 +114,7 @@ fun Workout(s: Store, open: (String) -> Unit) {
             Small("This week"); Row(verticalAlignment = Alignment.CenterVertically) { Small("Report"); Glyph(R.drawable.i_chevron_right, Muted, 20.dp) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stat("${week.days}/${SESSIONS.size}", "Sessions", Modifier.weight(1f))
+            Stat("${week.days}/${days.size}", "Sessions", Modifier.weight(1f))
             Stat("${week.sets}", "Sets", Modifier.weight(1f))
             Stat("%,d".format(week.kg.toInt()), "kg lifted", Modifier.weight(1.3f))
         }
@@ -120,14 +124,28 @@ fun Workout(s: Store, open: (String) -> Unit) {
     val picks = s.picks(day.second)
     val planned = day.second.sumOf { plannedSets(it, s.start, today) }
     val done = picks.sumOf { (slot, o) -> minOf(logs.count { it.ex == o.id }, plannedSets(slot, s.start, today)) }
+    val skipped = s.skipped && date == today && done == 0
     Panel {
-        Big(day.first, 32)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Small("Workout ${idx + 1} of ${SESSIONS.size}", Blood)
+                Big(day.first, 32)
+            }
+            if (!skipped) Ring(done, planned)
+        }
         SESSION_NOTE[day.first]?.let { Small(it, Bone) }
+        Small(picks.map { it.first.muscle }.distinct().joinToString(" · "), Bone)
         Small("${picks.size} exercises · $planned sets · about ${planned * 3} min")
-        Meter(done, planned)
         val next = picks.firstOrNull { (slot, o) -> logs.count { it.ex == o.id } < plannedSets(slot, s.start, today) }
-        if (next != null) Pill(if (done == 0) "Start workout" else "Continue workout", Modifier.fillMaxWidth(), primary = true) { open("ex:$idx:${next.first.key}") }
-        else Small("All sets done", Bone)
+        if (skipped) {
+            Small("Skipped. ${day.first} moves to your next gym day", Bone)
+            Pill("Undo skip", Modifier.fillMaxWidth()) { s["skip:$today"] = null }
+        } else {
+            if (next != null) Pill(if (done == 0) "Start workout" else "Continue workout", Modifier.fillMaxWidth(), primary = true) { open("ex:$idx:${next.first.key}") }
+            else Small("All sets done", Bone)
+            // a day you've started can't be skipped
+            if (date == today && done == 0 && logs.isEmpty()) Pill("Didn't go today", Modifier.fillMaxWidth()) { s["skip:$today"] = "1" }
+        }
     }
     val stretched = s["stretch:$today"] == "1"
     var stretching by remember { mutableStateOf(false) }
@@ -168,7 +186,7 @@ private fun GymDays(s: Store, close: () -> Unit) {
         onDismissRequest = close, containerColor = Surface1, title = { Big("Gym days", 22) },
         text = {
             Column {
-                Small("Pick ${SESSIONS.size}. Workouts run in order: ${SESSIONS.joinToString { it.first }}. Miss a day and the next gym day does that workout. The gym is shut on the 2nd and 4th Saturday, and Saturday's workout then moves to Sunday if Sunday isn't a gym day", Bone)
+                Small("Pick every day you train. The ${SESSIONS.size} workouts repeat in order: ${SESSIONS.joinToString { it.first }}. Skip a day and the next gym day does that workout. The gym is shut on the 2nd and 4th Saturday, and Saturday's workout then moves to Sunday if Sunday isn't a gym day", Bone)
                 DayOfWeek.values().forEach { k ->
                     val on = k in days
                     Row(
@@ -179,8 +197,8 @@ private fun GymDays(s: Store, close: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton({ s["gymDays"] = days.map { it.value }.sorted().joinToString(","); close() }, enabled = days.size == SESSIONS.size) {
-                Text(if (days.size == SESSIONS.size) "Save" else "${days.size} of ${SESSIONS.size}", color = Bone)
+            TextButton({ s["gymDays"] = days.map { it.value }.sorted().joinToString(","); close() }, enabled = days.isNotEmpty()) {
+                Text("Save", color = Bone)
             }
         },
         dismissButton = { TextButton(close) { Text("Cancel", color = Muted) } },
@@ -252,6 +270,7 @@ fun ExerciseScreen(s: Store, idx: Int, key: String, moveTo: (String) -> Unit, cl
                     }
                     s["sets:$today"] = all.joinToString("\n")
                     s["done:$today"] = if (all.isEmpty()) null else idx.toString()
+                    if (all.isNotEmpty()) s["skip:$today"] = null
                 }
             }
         }

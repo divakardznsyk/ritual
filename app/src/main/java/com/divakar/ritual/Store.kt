@@ -32,9 +32,11 @@ class Store(context: Context) {
     val equipment: Set<String> get() = this["equip"]?.split(",")?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
     val start: LocalDate get() = this["start"]?.let(LocalDate::parse) ?: today.value
     val days get() = gymDays(this["gymDays"])
+    /** You said you didn't go today. */
+    val skipped get() = this["skip:${today.value}"] == "1"
     /** Session number for `d`, today or later: the next one in order after the last you trained. */
     fun sessionAt(d: LocalDate) = sessionIndex(
-        keys("done:").associate { LocalDate.parse(it.removePrefix("done:")) to (this[it]?.toIntOrNull() ?: 0) }, today.value, d, days,
+        keys("done:").associate { LocalDate.parse(it.removePrefix("done:")) to (this[it]?.toIntOrNull() ?: 0) }, today.value, d, days, skipped,
     )
     /** Every logged set, by day. */
     fun log() = keys("sets:").associate { LocalDate.parse(it.removePrefix("sets:")) to sets(this[it]) }

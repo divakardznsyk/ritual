@@ -31,14 +31,14 @@ fun ReportScreen(s: Store, close: () -> Unit) {
         if (weeksBack > 0) IconBtn(R.drawable.i_chevron_right, "Later week") { weeksBack-- }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Stat("${r.days}/${SESSIONS.size}", "Sessions", Modifier.weight(1f))
+        Stat("${r.days}/${s.days.size}", "Sessions", Modifier.weight(1f))
         Stat("${r.sets}", "Sets", Modifier.weight(1f))
         Stat("%,d".format(r.kg.toInt()), "kg lifted", Modifier.weight(1.3f))
         Stat("${r.cardioMin}", "Cardio min", Modifier.weight(1f))
     }
     if (r.sets == 0 && r.cardioMin == 0) Small("Nothing logged this week yet")
 
-    val done = MUSCLES.associateWith { m -> ((r.setsBy[m] ?: 0).toFloat() / (PLANNED[m] ?: 1)).coerceIn(0f, 1f) }
+    val done = MUSCLES.associateWith { m -> ((r.setsBy[m] ?: 0).toFloat() / weekPlan(m, s.days.size).coerceAtLeast(1)).coerceIn(0f, 1f) }
     Panel {
         BodyScan(done)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { Small("Front"); Small("Back") }
@@ -49,7 +49,7 @@ fun ReportScreen(s: Store, close: () -> Unit) {
     Panel {
         MUSCLES.filter { it != "Cardio" }.forEach { m ->
             val n = r.setsBy[m] ?: 0
-            val plan = PLANNED[m] ?: 0
+            val plan = weekPlan(m, s.days.size)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Body(m)

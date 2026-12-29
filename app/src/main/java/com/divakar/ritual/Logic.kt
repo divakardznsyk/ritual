@@ -156,11 +156,14 @@ fun trainDay(plan: Set<DayOfWeek>, d: LocalDate): DayOfWeek? = when {
     else -> null
 }
 
-/** The chosen gym days: one per session. Anything but that many valid days means Monday to Thursday. */
+/** The chosen gym days, any number from 1 to 7: the workouts repeat across them. None valid means Monday to Friday. */
 fun gymDays(days: String?): Set<DayOfWeek> {
     val chosen = days?.split(",")?.mapNotNull { it.toIntOrNull()?.takeIf { n -> n in 1..7 } }?.distinct()?.sorted()
-    return (chosen?.takeIf { it.size == SESSIONS.size } ?: (1..SESSIONS.size).toList()).map { DayOfWeek.of(it) }.toSet()
+    return (chosen?.takeIf { it.isNotEmpty() } ?: (1..5).toList()).map { DayOfWeek.of(it) }.toSet()
 }
+
+/** Sets of a muscle planned in a week of `gymDays` days: the split's total scaled by how often it comes round. */
+fun weekPlan(muscle: String, gymDays: Int) = ((PLANNED[muscle] ?: 0) * gymDays + SESSIONS.size - 1) / SESSIONS.size
 
 /** The date a weekday tab means: today for today's session, else its next turn. */
 fun dateOf(k: DayOfWeek, today: LocalDate, days: Set<DayOfWeek>): LocalDate =
@@ -169,11 +172,14 @@ fun dateOf(k: DayOfWeek, today: LocalDate, days: Set<DayOfWeek>): LocalDate =
 /**
  * Which session `d` (today or later) trains. Sessions run in order, so a missed day pushes the order along:
  * Monday's session missed means Tuesday does it. `done` maps each date you logged sets on to the session you did.
+ * `skipped` means you said you didn't go today, so today's session waits for the next gym day.
  */
-fun sessionIndex(done: Map<LocalDate, Int>, today: LocalDate, d: LocalDate, days: Set<DayOfWeek>, n: Int = SESSIONS.size): Int {
+fun sessionIndex(done: Map<LocalDate, Int>, today: LocalDate, d: LocalDate, days: Set<DayOfWeek>, skipped: Boolean = false, n: Int = SESSIONS.size): Int {
     val base = done[today] ?: done.filterKeys { it < today }.maxByOrNull { it.key }?.let { it.value + 1 } ?: 0
     // a day you trained on counts even if it wasn't a gym day, so the next gym day moves on
-    val trained = generateSequence(today) { it.plusDays(1) }.takeWhile { it < d }.count { trainDay(days, it) != null || (it == today && today in done) }
+    val skipToday = skipped && today !in done
+    val trained = generateSequence(today) { it.plusDays(1) }.takeWhile { it < d }
+        .count { (trainDay(days, it) != null && !(it == today && skipToday)) || (it == today && today in done) }
     return (base + trained).mod(n)
 }
 

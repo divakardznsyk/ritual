@@ -11,7 +11,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -98,13 +103,17 @@ private fun Onboarding(s: Store) {
         key(step) { Page(Modifier.weight(1f)) {
             when (step) {
                 0 -> {
-                    Big("Your 4-day routine", 40)
+                    Box(Modifier.size(72.dp).clip(RoundedCornerShape(20.dp)).background(Surface1), contentAlignment = Alignment.Center) {
+                        Image(painterResource(R.drawable.logo), null, Modifier.requiredSize(120.dp))
+                    }
+                    Big("Your 4-day split", 40)
                     Body("Chest, delts and arms. Upper body. Legs and abs. Back and cardio.")
-                    Small("2 sets to failure on every lift, after a 5 minute stretch. The app shows what you lifted last time and what to aim for now, and your week report shows which muscles you hit. Miss a day and the next gym day does that workout. Eat enough: muscle needs food. Next: your gym, your days, and your stand-ins")
+                    Small("2 sets to failure on every lift, after a 5 minute stretch. The app shows what you lifted last time and what to aim for now, and your week report shows which muscles you hit. It repeats on as many days a week as you train. Skip a day and the next gym day does that workout. Eat enough: muscle needs food. Next: your gym, your days, and your stand-ins")
                 }
                 1 -> { Big("What's in your gym", 40); Machines(s) }
                 2 -> {
-                    Big("Which ${SESSIONS.size} days do you train?", 40)
+                    Big("Which days do you train?", 40)
+                    Small("Pick as many as you like. The ${SESSIONS.size} workouts repeat across them")
                     Small("The gym is shut on the 2nd and 4th Saturday. Saturday's workout then moves to Sunday if Sunday isn't a gym day")
                     DayOfWeek.values().forEach { k ->
                         val on = k.value in days
@@ -114,8 +123,8 @@ private fun Onboarding(s: Store) {
                 else -> { Big("Stand-ins", 40); Small("The routine uses its own lifts when your gym has them. When it doesn't, this picks the stand-in. You can change it later in My gym"); FreeWeights(s) }
             }
         } }
-        val ready = step != 2 || days.size == SESSIONS.size
-        Pill(if (step < 3) (if (ready) "Next" else "${days.size} of ${SESSIONS.size} days") else "Start", Modifier.fillMaxWidth().padding(16.dp), primary = ready) {
+        val ready = step != 2 || days.isNotEmpty()
+        Pill(if (step < 3) (if (ready) "Next" else "Pick a day") else "Start", Modifier.fillMaxWidth().padding(16.dp), primary = ready) {
             if (!ready) return@Pill
             if (step < 3) step++ else {
                 s["gymDays"] = days.sorted().joinToString(",")
