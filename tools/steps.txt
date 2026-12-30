@@ -13,6 +13,14 @@ up
 tap Earlier week
 shot 12c-report-earlier
 back
+tap Progress
+shot 18-progress
+scroll
+shot 18b-progress-more
+scroll
+scroll
+shot 18c-progress-end
+back
 tap Change gym days
 shot 13-gym-days
 tap Cancel

@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.json.JSONObject
@@ -79,6 +80,7 @@ fun Workout(s: Store, open: (String) -> Unit) {
     var picking by remember { mutableStateOf(false) }
 
     Header("Workout", "${days.size} days a week · ${SESSIONS.size}-day split") {
+        IconBtn(R.drawable.i_trophy, "Progress") { open("progress") }
         IconBtn(R.drawable.i_chart_line, "Week report") { open("week") }
         IconBtn(R.drawable.i_settings_2, "My gym's machines") { open("machines") }
     }
@@ -223,6 +225,10 @@ fun ExerciseScreen(s: Store, idx: Int, key: String, moveTo: (String) -> Unit, cl
     var how by remember { mutableStateOf(false) }
     var extra by remember(option.id) { mutableIntStateOf(0) }
     val choices = slot.available(s.equipment, s.machinesFirst).distinctBy { it.id }
+    val before = s.history(option.id)
+    // keep the screen on between sets
+    val view = LocalView.current
+    DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
 
     Header(SESSIONS[idx].first, back = close) {
         if (choices.size > 1) IconBtn(R.drawable.i_repeat, "Swap exercise") { swapping = true }
@@ -256,7 +262,8 @@ fun ExerciseScreen(s: Store, idx: Int, key: String, moveTo: (String) -> Unit, cl
             var reps by remember(option.id, logged.size, i) { mutableStateOf((set?.reps ?: next?.reps ?: previous?.reps ?: slot.low).toString()) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Big("${i + 1}", 24, modifier = Modifier.width(32.dp))
-                Small(previous?.let { "${kgText(it.kg)} × ${it.reps}" } ?: "—", modifier = Modifier.weight(1f))
+                if (set != null && isPr(before, set)) Small("PR", Blood, Modifier.weight(1f))
+                else Small(previous?.let { "${kgText(it.kg)} × ${it.reps}" } ?: "—", modifier = Modifier.weight(1f))
                 Cell(kg, "Set ${i + 1} kg", set == null) { kg = it }
                 Cell(reps, "Set ${i + 1} ${slot.unit}", set == null) { reps = it }
                 IconBtn(R.drawable.i_check, if (set == null) "Log set ${i + 1}" else "Undo set ${i + 1}", fill = if (set != null) Blood else Surface2) {

@@ -25,6 +25,7 @@ fun selfCheck(assets: File) {
         check(names.contains("\"$it\":{")) { "no name or steps for $it" }
     }
     nextCheck()
+    recordCheck()
     gymCheck()
 }
 
@@ -109,6 +110,23 @@ fun slideCheck() {
     assertEquals(d(28), dateOf(java.time.DayOfWeek.MONDAY, d(23), days))
     // the closed Saturday's session runs on Sunday the 13th, which counts as today
     assertEquals(d(13), dateOf(java.time.DayOfWeek.SATURDAY, d(13), gymDays("1,2,3,6")))
+}
+
+fun recordCheck() {
+    val d = { n: Int -> java.time.LocalDate.of(2026, 12, n) }
+    assertEquals(null, est1rm(0f, 8))
+    assertEquals(133, est1rm(100f, 10)!!.toInt())
+    val before = listOf(SetLog("x", 20f, 10), SetLog("x", 20f, 12), SetLog("x", 15f, 15))
+    check(isPr(before, SetLog("x", 22.5f, 8)))      // more weight
+    check(isPr(before, SetLog("x", 20f, 13)))       // more reps at the top weight
+    check(!isPr(before, SetLog("x", 20f, 12)))      // a tie
+    check(!isPr(before, SetLog("x", 15f, 20)))      // reps at a lighter weight
+    check(!isPr(emptyList(), SetLog("x", 20f, 10))) // first time
+    check(!isPr(before, SetLog("x", 0f, 30)))       // bodyweight
+    val log = mapOf(d(2) to listOf(SetLog("a", 20f, 10), SetLog("b", 40f, 5)), d(3) to listOf(SetLog("a", 25f, 8), SetLog("c", 0f, 9)))
+    assertEquals(listOf("b", "a"), bests(log).map { it.first })
+    assertEquals("date,exercise,kg,reps\n2026-12-02,a,20,10\n2026-12-02,b,40,5\n2026-12-03,a,25,8\n2026-12-03,c,0,9\n2026-12-03,bodyweight,47.5,",
+        csv(log, mapOf(d(3) to 47.5f)))
 }
 
 fun nextCheck() {

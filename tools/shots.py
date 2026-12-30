@@ -17,6 +17,8 @@ def seed():
     log(4, 0, ("Machine_Bench_Press", 35, 10), ("Dumbbell_Shoulder_Press", 12.5, 10), ("Butterfly", 30, 12), ("Dumbbell_Bicep_Curl", 10, 12), ("Side_Lateral_Raise", 5, 15), ("Tricep_Dumbbell_Kickback", 5, 12))
     log(3, 1, ("One-Arm_Dumbbell_Row", 15, 12), ("Leverage_Incline_Chest_Press", 20, 10), ("Hammer_Curls", 10, 12))
     log(2, 2, ("Smith_Machine_Squat", 40, 10), ("Stiff-Legged_Dumbbell_Deadlift", 15, 10), ("Dumbbell_Lunges", 10, 12), ("Hanging_Leg_Raise", 0, 12))
+    for n, w in ((19, 46.5), (12, 46.8), (6, 47.2), (1, 47.6)): d[f"bw:{day(n)}"] = str(w)
+    d["bwgoal"] = "52.0"
     esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "&#10;")
     xml = "<?xml version='1.0' encoding='utf-8'?><map>" + "".join(f'<string name="{esc(k)}">{esc(v)}</string>' for k, v in d.items()) + "</map>"
     adb("shell", f"run-as {PKG} sh -c 'mkdir -p shared_prefs && cat > shared_prefs/ritual.xml'", input=xml.encode())

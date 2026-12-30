@@ -61,7 +61,7 @@ private fun Page(modifier: Modifier = Modifier, content: @Composable ColumnScope
     verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
 )
 
-/** `over` is the screen above the workout: "machines", "week" or "ex:<session>:<slot>". */
+/** `over` is the screen above the workout: "machines", "week", "progress" or "ex:<session>:<slot>". */
 @Composable
 private fun Home(s: Store) {
     var over by rememberSaveable { mutableStateOf("") }
@@ -76,6 +76,7 @@ private fun Home(s: Store) {
                 val argument = page.substringAfter(':', "")
                 when (page.substringBefore(':')) {
                     "week" -> ReportScreen(s, back)
+                    "progress" -> ProgressScreen(s, back)
                     "machines" -> { Header("My gym", back = back); FreeWeights(s); Machines(s); Small("Ritual " + LocalContext.current.let { it.packageManager.getPackageInfo(it.packageName, 0).versionName }) }
                     "ex" -> ExerciseScreen(s, argument.substringBefore(':').toInt(), argument.substringAfter(':'), { over = it }, back)
                     else -> Workout(s) { over = it }

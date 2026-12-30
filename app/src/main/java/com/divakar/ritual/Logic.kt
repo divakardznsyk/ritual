@@ -224,3 +224,23 @@ fun report(log: Map<LocalDate, List<SetLog>>, monday: LocalDate): Report {
         lifts = lifting.groupBy { it.ex }.map { (ex, v) -> v.maxWith(compareBy({ it.kg }, { it.reps })).let { Lift(ex, it.kg, it.reps, before[ex]) } }.sortedByDescending { it.kg },
     )
 }
+
+/** Estimated one-rep max, Epley. shortcut: drifts high above about 12 reps, so it's a rough guide for the 20-rep isolation lifts. */
+fun est1rm(kg: Float, reps: Int): Float? = if (kg <= 0f || reps < 1) null else kg * (1 + reps / 30f)
+
+/** A set that beats everything you did on this exercise before: more weight, or more reps at your top weight. Your first time on a lift is not a record. */
+fun isPr(before: List<SetLog>, s: SetLog): Boolean {
+    if (before.isEmpty() || s.kg <= 0f) return false
+    val top = before.maxOf { it.kg }
+    return s.kg > top || (s.kg == top && s.reps > before.filter { it.kg == top }.maxOf { it.reps })
+}
+
+/** Best estimated one-rep max of each weighted lift, strongest first. */
+fun bests(log: Map<LocalDate, List<SetLog>>): List<Pair<String, Float>> =
+    log.values.flatten().mapNotNull { s -> est1rm(s.kg, s.reps)?.let { s.ex to it } }
+        .groupBy({ it.first }, { it.second }).map { (ex, v) -> ex to v.max() }.sortedByDescending { it.second }
+
+/** Everything you logged as CSV, for a backup you can keep: one row per set, one per body weight. */
+fun csv(log: Map<LocalDate, List<SetLog>>, weights: Map<LocalDate, Float>): String =
+    (listOf("date,exercise,kg,reps") + log.toSortedMap().flatMap { (d, v) -> v.map { "$d,${it.ex},${kgText(it.kg)},${it.reps}" } } +
+        weights.toSortedMap().map { (d, w) -> "$d,bodyweight,${kgText(w)}," }).joinToString("\n")

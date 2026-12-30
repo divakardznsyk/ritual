@@ -47,6 +47,10 @@ class Store(context: Context) {
     )
     /** Every logged set, by day. */
     fun log() = keys("sets:").associate { LocalDate.parse(it.removePrefix("sets:")) to sets(this[it]) }
+    /** Body weight by day. */
+    fun weights() = keys("bw:").associate { LocalDate.parse(it.removePrefix("bw:")) to (this[it]?.toFloatOrNull() ?: 0f) }.filterValues { it > 0f }
+    /** Every set of an exercise before today. */
+    fun history(ex: String) = log().filterKeys { it < today.value }.values.flatten().filter { it.ex == ex }
     /** Your last session of an exercise before today: its day and sets. */
     fun last(ex: String) = log().filterKeys { it < today.value }.toSortedMap().entries
         .lastOrNull { e -> e.value.any { it.ex == ex } }?.let { it.key to it.value.filter { s -> s.ex == ex } }
