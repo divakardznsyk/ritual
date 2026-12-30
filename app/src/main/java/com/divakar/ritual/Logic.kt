@@ -225,6 +225,9 @@ fun report(log: Map<LocalDate, List<SetLog>>, monday: LocalDate): Report {
     )
 }
 
+/** To one decimal, so sums and estimates read as 53.3 and not 53.333336. */
+fun round1(v: Float) = Math.round(v * 10) / 10f
+
 /** Estimated one-rep max, Epley. shortcut: drifts high above about 12 reps, so it's a rough guide for the 20-rep isolation lifts. */
 fun est1rm(kg: Float, reps: Int): Float? = if (kg <= 0f || reps < 1) null else kg * (1 + reps / 30f)
 

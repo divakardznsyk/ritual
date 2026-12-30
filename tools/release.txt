@@ -12,6 +12,7 @@ shot r4-workout
 scroll
 shot r4b-workout-more
 up
+up
 tap My gym's machines
 scroll
 scroll

@@ -116,6 +116,8 @@ fun recordCheck() {
     val d = { n: Int -> java.time.LocalDate.of(2026, 12, n) }
     assertEquals(null, est1rm(0f, 8))
     assertEquals(133, est1rm(100f, 10)!!.toInt())
+    assertEquals("53.3", kgText(round1(53.333336f)))
+    assertEquals("1.1", kgText(round1(47.6f - 46.5f)))
     val before = listOf(SetLog("x", 20f, 10), SetLog("x", 20f, 12), SetLog("x", 15f, 15))
     check(isPr(before, SetLog("x", 22.5f, 8)))      // more weight
     check(isPr(before, SetLog("x", 20f, 13)))       // more reps at the top weight

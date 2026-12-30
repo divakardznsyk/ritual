@@ -40,7 +40,7 @@ fun ProgressScreen(s: Store, close: () -> Unit) {
         val first = weights.entries.firstOrNull()
         if (first != null && weights.size > 1) {
             val change = now!! - first.value
-            Small("${if (change >= 0) "+" else "−"}${kgText(kotlin.math.abs(change))} kg since ${first.key.format(DateTimeFormatter.ofPattern("d MMM"))}", Bone)
+            Small("${if (change >= 0) "+" else "−"}${kgText(round1(kotlin.math.abs(change)))} kg since ${first.key.format(DateTimeFormatter.ofPattern("d MMM"))}", Bone)
         }
         if (goal != null) Small("Goal ${kgText(goal)} kg", Bone)
         if (weights.size > 1) WeightChart(weights.values.toList().takeLast(16), goal)
@@ -82,7 +82,7 @@ fun ProgressScreen(s: Store, close: () -> Unit) {
         Panel {
             best.forEach { (ex, e1) ->
                 Item(
-                    exercises[ex]?.name ?: ex, "${kgText(e1)} kg est. one-rep max" + (now?.let { " · ${"%.1f".format(e1 / it)}× body weight" } ?: ""),
+                    exercises[ex]?.name ?: ex, "${kgText(round1(e1))} kg est. one-rep max" + (now?.let { " · ${"%.1f".format(e1 / it)}× body weight" } ?: ""),
                     leading = { Photo(ex, Modifier.size(48.dp)) },
                 )
             }
